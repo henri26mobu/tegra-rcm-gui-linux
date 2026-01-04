@@ -5,17 +5,352 @@ Design moderne avec effets de transparence et animations
 
 import sys
 import os
+from datetime import datetime
+from threading import Thread
+import winreg
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QProgressBar, QListWidget, QFileDialog,
-    QMessageBox, QFrame, QGraphicsDropShadowEffect, QListWidgetItem
+    QMessageBox, QFrame, QGraphicsDropShadowEffect, QListWidgetItem, QTextEdit, QDialog, QMenu, QAction
 )
-from PyQt5.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve, QPoint, QSize, pyqtSignal, QRect
-from PyQt5.QtGui import QIcon, QFont, QPalette, QColor, QPixmap, QPainter, QLinearGradient, QPen, QBrush, QPolygonF, QPolygon
+from PyQt5.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve, QPoint, QSize, pyqtSignal, QRect, QObject, QMimeData
+from PyQt5.QtGui import QIcon, QFont, QPalette, QColor, QPixmap, QPainter, QLinearGradient, QPen, QBrush, QPolygonF, QPolygon, QDrag
+from PyQt5.QtMultimedia import QSound
+import winsound
+import subprocess
 
 import fusee_launcher as fusee
 import mock_arguments
 import usb.core
+
+
+# Signal global pour les logs
+class LogSignals(QObject):
+    """Classe pour émettre des signaux de logs"""
+    new_log = pyqtSignal(str)
+
+log_signals = LogSignals()
+
+
+class NotificationManager:
+    """Gère les notifications système et les sons"""
+    
+    @staticmethod
+    def _play_sound_async(frequencies_and_durations):
+        """Joue les sons dans un thread séparé"""
+        def play():
+            try:
+                for freq, duration in frequencies_and_durations:
+                    winsound.Beep(freq, duration)
+            except:
+                pass
+        
+        thread = Thread(target=play, daemon=True)
+        thread.start()
+    
+    @staticmethod
+    def play_success_sound():
+        """Joue un son de succès en arrière-plan"""
+        NotificationManager._play_sound_async([(800, 200), (1000, 200)])
+    
+    @staticmethod
+    def play_error_sound():
+        """Joue un son d'erreur en arrière-plan"""
+        NotificationManager._play_sound_async([(400, 300), (300, 300)])
+    
+    @staticmethod
+    def play_warning_sound():
+        """Joue un son d'avertissement en arrière-plan"""
+        NotificationManager._play_sound_async([(600, 200)])
+    
+    @staticmethod
+    def _show_notification_async(title, message):
+        """Affiche la notification dans un thread séparé"""
+        def show():
+            try:
+                # Utiliser PowerShell pour afficher une notification Windows 10+
+                ps_command = f'''
+                [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
+                [Windows.UI.Notifications.ToastNotification, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
+                [Windows.Data.Xml.Dom.XmlDocument, System.Xml.XmlDocument, ContentType = WindowsRuntime] > $null
+                
+                $xml_str = @"
+                <toast>
+                    <visual>
+                        <binding template="ToastText02">
+                            <text id="1">{title}</text>
+                            <text id="2">{message}</text>
+                        </binding>
+                    </visual>
+                </toast>
+                "@
+                
+                $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+                $xml.LoadXml($xml_str)
+                $toast = New-Object Windows.UI.Notifications.ToastNotification $xml
+                [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("Fusée Launcher").Show($toast)
+                '''
+                
+                subprocess.run(
+                    ["powershell", "-Command", ps_command],
+                    capture_output=True,
+                    timeout=2
+                )
+            except:
+                # Si la notification système échoue, on ignore silencieusement
+                pass
+        
+        thread = Thread(target=show, daemon=True)
+        thread.start()
+    
+    @staticmethod
+    def show_notification(title, message, icon_type="info"):
+        """Affiche une notification système Windows en arrière-plan"""
+        NotificationManager._show_notification_async(title, message)
+
+
+class ThemeDetector:
+    """Détecte le thème système Windows"""
+    
+    @staticmethod
+    def get_system_theme():
+        """Retourne True si le thème système est sombre, False sinon"""
+        try:
+            # Lire la clé de registre Windows pour le thème
+            registry = winreg.ConnectRegistry(None, winreg.HKEY_CURRENT_USER)
+            key = winreg.OpenKey(registry, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+            value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+            winreg.CloseKey(key)
+            # 0 = Dark theme, 1 = Light theme
+            return value == 0
+        except:
+            # Par défaut, retourner True (sombre)
+            return True
+
+
+class LogsWindow(QMainWindow):
+    """Fenêtre séparée pour afficher les logs en plein écran"""
+    
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle('Logs - Payload Injector')
+        self.setGeometry(100, 100, 800, 600)
+        
+        # Widget central
+        central_widget = QWidget()
+        self.setCentralWidget(central_widget)
+        layout = QVBoxLayout(central_widget)
+        
+        # Zone de texte pour les logs
+        self.logs_text = QTextEdit()
+        self.logs_text.setReadOnly(True)
+        self.logs_text.setStyleSheet("""
+            QTextEdit {
+                background: #0a0a0a;
+                color: #00ff00;
+                border: 1px solid rgba(255, 0, 0, 0.2);
+                border-radius: 8px;
+                padding: 10px;
+                font-family: 'Consolas', 'Courier New', monospace;
+                font-size: 20px;
+            }
+            QScrollBar:vertical {
+                background: rgba(0, 0, 0, 0.2);
+                width: 10px;
+                border-radius: 5px;
+            }
+            QScrollBar::handle:vertical {
+                background: rgba(255, 0, 0, 0.4);
+                border-radius: 5px;
+            }
+            QScrollBar::handle:vertical:hover {
+                background: rgba(255, 0, 0, 0.6);
+            }
+        """)
+        layout.addWidget(self.logs_text)
+        
+        # Bouton pour effacer les logs
+        clear_button = QPushButton('Clear Logs')
+        clear_button.setStyleSheet("""
+            QPushButton {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #cc0000, stop:1 #ff0000);
+                color: white;
+                border: none;
+                border-radius: 5px;
+                padding: 8px 20px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #4d0000, stop:1 #700000);
+            }
+        """)
+        clear_button.clicked.connect(self.logs_text.clear)
+        layout.addWidget(clear_button)
+        
+        # Connecter le signal global
+        log_signals.new_log.connect(self.append_log)
+    
+    def append_log(self, message):
+        """Ajoute un message aux logs"""
+        self.logs_text.append(message)
+        
+        # Auto-scroll
+        scroll_bar = self.logs_text.verticalScrollBar()
+        scroll_bar.setValue(scroll_bar.maximum())
+
+
+class DropZoneLabel(QLabel):
+    """Zone de drop pour les payloads avec drag and drop"""
+    
+    file_dropped = pyqtSignal(str)  # Signal émis quand un fichier est dropé
+    
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAcceptDrops(True)
+        self.original_style = ""
+        
+    def dragEnterEvent(self, event):
+        """Accepte les fichiers droppés"""
+        if event.mimeData().hasUrls():
+            event.accept()
+            # Changer le style pour indiquer que c'est dropable
+            self.setStyleSheet(self.original_style + """
+                QLabel {
+                    background: rgba(0, 255, 100, 0.1) !important;
+                    border: 2px dashed rgba(0, 255, 100, 0.5) !important;
+                }
+            """)
+        else:
+            event.ignore()
+    
+    def dragLeaveEvent(self, event):
+        """Restaurer le style quand on quitte la zone"""
+        self.setStyleSheet(self.original_style)
+    
+    def dropEvent(self, event):
+        """Traiter les fichiers droppés"""
+        self.setStyleSheet(self.original_style)
+        
+        if event.mimeData().hasUrls():
+            urls = event.mimeData().urls()
+            if urls:
+                file_path = urls[0].toLocalFile()
+                self.file_dropped.emit(file_path)
+                event.accept()
+        else:
+            event.ignore()
+
+
+class CustomDialog(QDialog):
+    """Boîte de dialogue personnalisée totalement stylisée"""
+    
+    def __init__(self, parent=None, title="Message", message="", icon_type="information", dark_mode=True):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setFixedSize(500, 280)
+        self.setWindowFlags(Qt.Dialog | Qt.WindowCloseButtonHint)
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.dark_mode = dark_mode
+        
+        # Déterminer les couleurs selon le mode
+        if dark_mode:
+            # Mode sombre
+            bg_gradient = "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #0a0a0a, stop:0.5 #1a0000, stop:1 #120000)"
+            border_color = "rgba(255, 0, 0, 0.4)"
+            title_color = "#ff6666"
+            msg_color = "#e0e0e0"
+            btn_bg = "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #cc0000, stop:1 #ff0000)"
+            btn_bg_hover = "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #4d0000, stop:1 #700000)"
+            btn_bg_press = "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #1a0000, stop:1 #330000)"
+            btn_color = "white"
+            window_color = "#0a0a0a"
+        else:
+            # Mode clair
+            bg_gradient = "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #f5f5f5, stop:0.5 #ffffff, stop:1 #f0f0f0)"
+            border_color = "rgba(200, 50, 50, 0.3)"
+            title_color = "#c83232"
+            msg_color = "#333333"
+            btn_bg = "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #ff6666, stop:1 #ff8888)"
+            btn_bg_hover = "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #ff4444, stop:1 #ff6666)"
+            btn_bg_press = "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #ff2222, stop:1 #ff4444)"
+            btn_color = "white"
+            window_color = "#f5f5f5"
+        
+        # Appliquer le stylesheet
+        self.setStyleSheet(f"""
+            CustomDialog {{
+                background: {bg_gradient};
+                border: 2px solid {border_color};
+                border-radius: 8px;
+            }}
+            QLabel {{
+                background: transparent;
+            }}
+            QPushButton {{
+                background: {btn_bg};
+                color: {btn_color};
+                border: none;
+                border-radius: 5px;
+                font-weight: bold;
+                font-size: 12px;
+            }}
+            QPushButton:hover {{
+                background: {btn_bg_hover};
+            }}
+            QPushButton:pressed {{
+                background: {btn_bg_press};
+            }}
+        """)
+        
+        # Utiliser palette aussi pour forcer les couleurs
+        palette = self.palette()
+        palette.setColor(QPalette.Window, QColor(window_color))
+        palette.setColor(QPalette.WindowText, QColor(msg_color))
+        self.setPalette(palette)
+        
+        layout = QVBoxLayout()
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(15)
+        
+        # En-tête avec titre
+        header_label = QLabel(title)
+        header_font = QFont('Segoe UI', 14, QFont.Bold)
+        header_label.setFont(header_font)
+        header_label.setStyleSheet(f"color: {title_color}; background: transparent;")
+        layout.addWidget(header_label)
+        
+        # Message
+        msg_label = QLabel(message)
+        msg_font = QFont('Segoe UI', 11)
+        msg_label.setFont(msg_font)
+        msg_label.setStyleSheet(f"color: {msg_color}; background: transparent;")
+        msg_label.setWordWrap(True)
+        layout.addWidget(msg_label)
+        
+        layout.addStretch()
+        
+        # Bouton OK
+        button_layout = QHBoxLayout()
+        button_layout.addStretch()
+        
+        ok_button = QPushButton('OK')
+        ok_button.setFixedSize(100, 35)
+        ok_button.clicked.connect(self.accept)
+        button_layout.addWidget(ok_button)
+        
+        layout.addLayout(button_layout)
+        self.setLayout(layout)
+    
+    @staticmethod
+    def show_dialog(parent, title, message, dark_mode=True):
+        """Affiche une boîte de dialogue personnalisée"""
+        dialog = CustomDialog(parent, title, message, dark_mode=dark_mode)
+        dialog.exec_()
+
+
+
 
 
 class IconCreator:
@@ -264,8 +599,9 @@ class PayloadInjectorApp(QMainWindow):
     def __init__(self):
         super().__init__()
         
-        # Thème par défaut (sombre)
-        self.dark_mode = True
+        # Thème par défaut (système)
+        self.theme_mode = "system"  # "dark", "light", "system"
+        self.dark_mode = ThemeDetector.get_system_theme()
         
         # Chemin des fichiers
         self.favorites_file = self.resource_path("favorites.txt")
@@ -293,6 +629,9 @@ class PayloadInjectorApp(QMainWindow):
         
         self.init_ui()
         self.start_device_detection()
+        
+        # Fenêtre des logs séparée
+        self.logs_window = None
     
     @staticmethod
     def resource_path(filename):
@@ -306,7 +645,7 @@ class PayloadInjectorApp(QMainWindow):
     def init_ui(self):
         """Initialise l'interface utilisateur"""
         self.setWindowTitle('Payload Injector - Switch RCM')
-        self.setFixedSize(1200, 650)
+        self.setFixedSize(1400, 900)  # Taille augmentée
         
         # Icône de la fenêtre
         icon_path = self.resource_path("icons/icon.png")
@@ -331,7 +670,9 @@ class PayloadInjectorApp(QMainWindow):
         # Titre avec effet de gradient
         title_label = QLabel('FUSÉE LAUNCHER')
         title_label.setAlignment(Qt.AlignCenter)
-        title_label.setFont(QFont('Segoe UI', 36, QFont.Bold))
+        title_font = QFont('Century Gothic', 38, QFont.Bold)
+        title_font.setLetterSpacing(QFont.AbsoluteSpacing, 3)
+        title_label.setFont(title_font)
         header_layout.addWidget(title_label)
         
         # Spacer pour centrer le titre
@@ -344,7 +685,7 @@ class PayloadInjectorApp(QMainWindow):
         self.btn_theme.setFixedSize(45, 45)
         self.btn_theme.setCursor(Qt.PointingHandCursor)
         self.btn_theme.setToolTip("Changer de thème")
-        self.btn_theme.clicked.connect(self.toggle_theme)
+        self.btn_theme.clicked.connect(self.show_theme_menu)
         self.btn_theme.setStyleSheet("""
             QPushButton {
                 background: rgba(255, 0, 0, 0.2);
@@ -363,12 +704,12 @@ class PayloadInjectorApp(QMainWindow):
         # Section de statut en haut
         status_container = GlassWidget()
         status_layout = QVBoxLayout(status_container)
-        status_layout.setContentsMargins(15, 15, 15, 15)
-        status_layout.setSpacing(10)
+        status_layout.setContentsMargins(10, 10, 10, 10)
+        status_layout.setSpacing(5)
         
         # Barre de progression
         self.progress_bar = QProgressBar()
-        self.progress_bar.setMinimumHeight(8)
+        self.progress_bar.setMinimumHeight(6)
         self.progress_bar.setTextVisible(False)
         self.progress_bar.setRange(0, 0)  # Mode indéterminé
         status_layout.addWidget(self.progress_bar)
@@ -376,7 +717,7 @@ class PayloadInjectorApp(QMainWindow):
         # Label de statut
         self.status_label = QLabel('Looking for Device...')
         self.status_label.setAlignment(Qt.AlignCenter)
-        status_font = QFont('Segoe UI', 14, QFont.Medium)
+        status_font = QFont('Segoe UI', 13, QFont.Medium)
         self.status_label.setFont(status_font)
         status_layout.addWidget(self.status_label)
         
@@ -394,8 +735,8 @@ class PayloadInjectorApp(QMainWindow):
         
         # Titre de la section
         payload_title = QLabel('PAYLOAD SELECTION')
-        payload_font = QFont('Segoe UI', 12, QFont.Bold)
-        payload_font.setLetterSpacing(QFont.AbsoluteSpacing, 1)
+        payload_font = QFont('Segoe UI', 16, QFont.Bold)
+        payload_font.setLetterSpacing(QFont.AbsoluteSpacing, 1.5)
         payload_title.setFont(payload_font)
         left_layout.addWidget(payload_title)
         
@@ -408,14 +749,17 @@ class PayloadInjectorApp(QMainWindow):
         self.btn_select.clicked.connect(self.select_payload)
         left_layout.addWidget(self.btn_select)
         
-        # Affichage du fichier sélectionné
-        self.payload_label = QLabel('No payload selected')
-        payload_font = QFont('Segoe UI', 11, QFont.Light)
+        # Affichage du fichier sélectionné (zone de drag and drop)
+        self.payload_label = DropZoneLabel('No payload selected\n\n(ou glissez un fichier ici)')
+        payload_font = QFont('Segoe UI', 16, QFont.Light)
         payload_font.setLetterSpacing(QFont.AbsoluteSpacing, 0.5)
         self.payload_label.setFont(payload_font)
-        self.payload_label.setStyleSheet('padding: 15px; border-radius: 5px;')
+        self.payload_label.setStyleSheet('padding: 15px; border-radius: 5px; border: 2px dashed rgba(255, 0, 0, 0.2);')
+        self.payload_label.original_style = 'padding: 15px; border-radius: 5px; border: 2px dashed rgba(255, 0, 0, 0.2);'
+        self.payload_label.setAlignment(Qt.AlignCenter)
         self.payload_label.setWordWrap(True)
         self.payload_label.setMinimumHeight(70)
+        self.payload_label.file_dropped.connect(self.load_payload_from_drop)
         left_layout.addWidget(self.payload_label)
         
         # Spacer
@@ -427,8 +771,8 @@ class PayloadInjectorApp(QMainWindow):
         self.btn_inject.setIconSize(QSize(32, 32))
         self.btn_inject.setMinimumHeight(70)
         self.btn_inject.setMaximumHeight(70)
-        inject_font = QFont('Segoe UI', 15, QFont.Bold)
-        inject_font.setLetterSpacing(QFont.AbsoluteSpacing, 1)
+        inject_font = QFont('Segoe UI', 19, QFont.Bold)
+        inject_font.setLetterSpacing(QFont.AbsoluteSpacing, 1.5)
         self.btn_inject.setFont(inject_font)
         self.btn_inject.clicked.connect(self.inject_payload)
         self.btn_inject.setEnabled(False)
@@ -440,8 +784,8 @@ class PayloadInjectorApp(QMainWindow):
         self.btn_mount.setIconSize(QSize(28, 28))
         self.btn_mount.setMinimumHeight(60)
         self.btn_mount.setMaximumHeight(60)
-        mount_font = QFont('Segoe UI', 13, QFont.Bold)
-        mount_font.setLetterSpacing(QFont.AbsoluteSpacing, 0.5)
+        mount_font = QFont('Segoe UI', 17, QFont.Bold)
+        mount_font.setLetterSpacing(QFont.AbsoluteSpacing, 1)
         self.btn_mount.setFont(mount_font)
         self.btn_mount.clicked.connect(self.mount_sd)
         self.btn_mount.setEnabled(False)
@@ -457,7 +801,7 @@ class PayloadInjectorApp(QMainWindow):
         
         # Titre de la section
         fav_title = QLabel('FAVORITES')
-        fav_font = QFont('Segoe UI', 12, QFont.Bold)
+        fav_font = QFont('Segoe UI', 16, QFont.Bold)
         fav_font.setLetterSpacing(QFont.AbsoluteSpacing, 1)
         fav_title.setFont(fav_font)
         right_layout.addWidget(fav_title)
@@ -492,6 +836,99 @@ class PayloadInjectorApp(QMainWindow):
         content_layout.addWidget(right_container, 1)
         
         main_layout.addLayout(content_layout)
+        
+        # Zone de logs avec bouton d'expansion
+        logs_header_layout = QHBoxLayout()
+        
+        logs_label = QLabel('LOGS')
+        logs_label_font = QFont('Segoe UI', 13, QFont.Bold)
+        logs_label.setFont(logs_label_font)
+        logs_label.setStyleSheet("color: #ff6666;")
+        logs_header_layout.addWidget(logs_label)
+        
+        logs_header_layout.addStretch()
+        
+        # Bouton pour ouvrir la fenêtre de logs
+        self.btn_expand_logs = QPushButton('↔')
+        self.btn_expand_logs.setToolTip("Ouvrir les logs en plein écran")
+        self.btn_expand_logs.setFixedSize(30, 25)
+        self.btn_expand_logs.setCursor(Qt.PointingHandCursor)
+        self.btn_expand_logs.setStyleSheet("""
+            QPushButton {
+                background: rgba(255, 0, 0, 0.2);
+                border: 1px solid rgba(255, 0, 0, 0.3);
+                border-radius: 5px;
+                color: #ff6666;
+                font-weight: bold;
+                font-size: 12px;
+            }
+            QPushButton:hover {
+                background: rgba(255, 0, 0, 0.3);
+                border: 1px solid rgba(255, 0, 0, 0.5);
+            }
+        """)
+        self.btn_expand_logs.clicked.connect(self.open_logs_window)
+        logs_header_layout.addWidget(self.btn_expand_logs)
+        
+        main_layout.addLayout(logs_header_layout)
+        
+        # Zone de texte pour les logs
+        self.logs_widget = QTextEdit()
+        self.logs_widget.setReadOnly(True)
+        self.logs_widget.setMaximumHeight(150)
+        self.logs_widget.setStyleSheet("""
+            QTextEdit {
+                background: rgba(0, 0, 0, 0.4);
+                color: #00ff00;
+                border: 1px solid rgba(255, 0, 0, 0.2);
+                border-radius: 8px;
+                padding: 5px;
+                font-family: 'Consolas', 'Courier New', monospace;
+                font-size: 10px;
+            }
+            QScrollBar:vertical {
+                background: rgba(0, 0, 0, 0.2);
+                width: 8px;
+                border-radius: 4px;
+            }
+            QScrollBar::handle:vertical {
+                background: rgba(255, 0, 0, 0.4);
+                border-radius: 4px;
+            }
+            QScrollBar::handle:vertical:hover {
+                background: rgba(255, 0, 0, 0.6);
+            }
+        """)
+        main_layout.addWidget(self.logs_widget)
+        
+        # Log initial
+        self.add_log("Application démarrée")
+        if self.driver_error:
+            self.add_log(f"⚠️  ERREUR: {self.driver_error}")
+        else:
+            self.add_log("✓ USB backend initialisé")
+        
+        # === RACCOURCIS CLAVIER ===
+        self.btn_select.setShortcut("Ctrl+O")
+        self.btn_select.setToolTip("Select Payload (Ctrl+O)")
+        
+        self.btn_inject.setShortcut("Ctrl+I")
+        self.btn_inject.setToolTip("Inject Payload (Ctrl+I)")
+        
+        self.btn_mount.setShortcut("Ctrl+M")
+        self.btn_mount.setToolTip("Mount SD on PC (Ctrl+M)")
+        
+        self.btn_add_fav.setShortcut("Ctrl+F")
+        self.btn_add_fav.setToolTip("Add to Favorites (Ctrl+F)")
+        
+        self.btn_remove_fav.setShortcut("Ctrl+R")
+        self.btn_remove_fav.setToolTip("Remove from Favorites (Ctrl+R)")
+        
+        self.btn_expand_logs.setShortcut("Ctrl+L")
+        self.btn_expand_logs.setToolTip("Show Logs (Ctrl+L)")
+        
+        self.btn_theme.setShortcut("Ctrl+T")
+        self.btn_theme.setToolTip("Toggle Theme - Mode actuel: Système (Ctrl+T)")
         
         # Appliquer le style
         self.apply_style()
@@ -736,16 +1173,103 @@ class PayloadInjectorApp(QMainWindow):
         """
         self.setStyleSheet(style)
     
-    def toggle_theme(self):
-        """Bascule entre le thème clair et sombre"""
-        self.dark_mode = not self.dark_mode
+    def show_theme_menu(self):
+        """Affiche le menu de sélection de thème"""
+        menu = QMenu(self)
         
+        # Style du menu selon le thème actuel
         if self.dark_mode:
-            # Mode sombre
+            menu.setStyleSheet("""
+                QMenu {
+                    background: rgba(20, 20, 20, 0.95);
+                    border: 1px solid rgba(255, 0, 0, 0.5);
+                    border-radius: 8px;
+                    padding: 5px;
+                }
+                QMenu::item {
+                    padding: 8px 30px 8px 10px;
+                    color: white;
+                    background: transparent;
+                }
+                QMenu::item:selected {
+                    background: rgba(255, 0, 0, 0.3);
+                    border-radius: 4px;
+                }
+            """)
+        else:
+            menu.setStyleSheet("""
+                QMenu {
+                    background: rgba(255, 255, 255, 0.95);
+                    border: 1px solid rgba(200, 0, 0, 0.5);
+                    border-radius: 8px;
+                    padding: 5px;
+                }
+                QMenu::item {
+                    padding: 8px 30px 8px 10px;
+                    color: black;
+                    background: transparent;
+                }
+                QMenu::item:selected {
+                    background: rgba(255, 200, 200, 0.5);
+                    border-radius: 4px;
+                }
+            """)
+        
+        # Créer les actions pour chaque mode
+        system_action = QAction("🖥️ Système", self)
+        dark_action = QAction("🌙 Sombre", self)
+        light_action = QAction("☀️ Clair", self)
+        
+        # Rendre les actions checkables et cocher le mode actuel
+        system_action.setCheckable(True)
+        dark_action.setCheckable(True)
+        light_action.setCheckable(True)
+        
+        if self.theme_mode == "system":
+            system_action.setChecked(True)
+        elif self.theme_mode == "dark":
+            dark_action.setChecked(True)
+        else:  # light
+            light_action.setChecked(True)
+        
+        # Connecter les actions
+        system_action.triggered.connect(lambda: self.set_theme("system"))
+        dark_action.triggered.connect(lambda: self.set_theme("dark"))
+        light_action.triggered.connect(lambda: self.set_theme("light"))
+        
+        # Ajouter les actions au menu
+        menu.addAction(system_action)
+        menu.addAction(dark_action)
+        menu.addAction(light_action)
+        
+        # Afficher le menu sous le bouton
+        menu.exec_(self.btn_theme.mapToGlobal(self.btn_theme.rect().bottomLeft()))
+    
+    def set_theme(self, mode):
+        """Définit le thème selon le mode spécifié: 'system', 'dark', ou 'light'"""
+        # Ne rien faire si on est déjà dans ce mode
+        if self.theme_mode == mode:
+            return
+        
+        # Changer le mode
+        self.theme_mode = mode
+        
+        # Définir dark_mode selon le mode choisi
+        if mode == "system":
+            self.dark_mode = ThemeDetector.get_system_theme()
+            theme_name = "Système"
+        elif mode == "dark":
+            self.dark_mode = True
+            theme_name = "Sombre"
+        else:  # light
+            self.dark_mode = False
+            theme_name = "Clair"
+        
+        # Appliquer le style correspondant
+        if self.dark_mode:
             self.apply_style()
             icon_color = "#ffffff"  # Icônes blanches
         else:
-            # Mode clair
             self.apply_light_style()
             icon_color = "#000000"  # Icônes noires
         
@@ -761,6 +1285,9 @@ class PayloadInjectorApp(QMainWindow):
         
         # Mettre à jour l'icône du bouton de thème
         self.btn_theme.setIcon(IconCreator.create_theme_icon(24, self.dark_mode))
+        
+        # Mettre à jour le tooltip du bouton de thème
+        self.btn_theme.setToolTip(f"Changer de thème - Mode actuel: {theme_name} (Ctrl+T)")
         
         # Mettre à jour le style du bouton de thème
         if self.dark_mode:
@@ -787,6 +1314,22 @@ class PayloadInjectorApp(QMainWindow):
                     border: 1px solid rgba(200, 0, 0, 0.5);
                 }
             """)
+        
+        # Log du changement
+        self.add_log(f"🎨 Thème changé: {theme_name}")
+    
+    def toggle_theme(self):
+        """Bascule entre les modes: Système -> Sombre -> Clair -> Système"""
+        # Cycle: system -> dark -> light -> system
+        if self.theme_mode == "system":
+            self.set_theme("dark")
+        elif self.theme_mode == "dark":
+            self.set_theme("light")
+        else:  # light
+            self.set_theme("system")
+
+        # Log le changement de thème
+        self.add_log(f"🎨 Thème changé: {theme_name}")
     
     def show_driver_warning(self):
         """Affiche un avertissement si le driver USB n'est pas disponible"""
@@ -818,6 +1361,32 @@ class PayloadInjectorApp(QMainWindow):
         self.detection_timer.timeout.connect(self.check_device)
         self.detection_timer.start(333)  # Toutes les 333ms
     
+    def add_log(self, message):
+        """Ajoute un message aux logs avec timestamp"""
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        log_entry = f"[{timestamp}] {message}"
+        self.logs_widget.append(log_entry)
+        
+        # Émettre le signal global pour les autres vues
+        log_signals.new_log.emit(log_entry)
+        
+        # Auto-scroll vers le bas
+        scroll_bar = self.logs_widget.verticalScrollBar()
+        scroll_bar.setValue(scroll_bar.maximum())
+    
+    def open_logs_window(self):
+        """Ouvre la fenêtre des logs en plein écran"""
+        if self.logs_window is None:
+            self.logs_window = LogsWindow(self)
+            
+            # Ajouter les logs actuels
+            text = self.logs_widget.toPlainText()
+            self.logs_window.logs_text.setText(text)
+        
+        self.logs_window.show()
+        self.logs_window.raise_()
+        self.logs_window.activateWindow()
+    
     def check_device(self):
         """Vérifie si une Switch est connectée en mode RCM"""
         # Si le backend USB n'est pas disponible, ne pas chercher
@@ -831,6 +1400,7 @@ class PayloadInjectorApp(QMainWindow):
             self.status_label.setText('Device Found!')
             self.progress_bar.setRange(0, 100)
             self.progress_bar.setValue(100)
+            self.add_log("✓ Switch détectée en mode RCM")
             
             # Animation de succès
             self.animate_success()
@@ -839,6 +1409,7 @@ class PayloadInjectorApp(QMainWindow):
             self.device_found = False
             self.status_label.setText('Looking for Device...')
             self.progress_bar.setRange(0, 0)
+            self.add_log("⚠️  Switch déconnectée")
         
         self.update_buttons_state()
     
@@ -850,6 +1421,59 @@ class PayloadInjectorApp(QMainWindow):
         
         QTimer.singleShot(1000, lambda: self.status_label.setStyleSheet(original_color))
     
+    def validate_payload(self, file_path):
+        """Valide le payload sélectionné"""
+        errors = []
+        
+        # Vérifier que le fichier existe
+        if not os.path.exists(file_path):
+            errors.append("Le fichier n'existe pas")
+            self.add_log(f"❌ Erreur: Le fichier n'existe pas - {file_path}")
+            return False, errors
+        
+        # Vérifier l'extension .bin
+        if not file_path.lower().endswith('.bin'):
+            errors.append("Le fichier doit avoir l'extension .bin")
+            self.add_log(f"❌ Erreur: Extension invalide - doit être .bin")
+            return False, errors
+        
+        # Vérifier la taille du fichier
+        try:
+            file_size = os.path.getsize(file_path)
+            file_size_kb = file_size / 1024
+            
+            # Les payloads Fusée font généralement entre 50KB et 10MB
+            if file_size == 0:
+                errors.append("Le fichier est vide")
+                self.add_log(f"❌ Erreur: Le fichier est vide")
+                return False, errors
+            
+            if file_size < 50 * 1024:  # Moins de 50KB
+                errors.append(f"Le fichier est trop petit ({file_size_kb:.1f}KB) - suspicion de fichier invalide")
+                self.add_log(f"⚠️  Avertissement: Fichier très petit ({file_size_kb:.1f}KB)")
+            
+            if file_size > 10 * 1024 * 1024:  # Plus de 10MB
+                errors.append(f"Le fichier est trop gros ({file_size_kb / 1024:.1f}MB) - suspicion de fichier invalide")
+                self.add_log(f"⚠️  Avertissement: Fichier très gros ({file_size_kb / 1024:.1f}MB)")
+            
+            # Vérifier que c'est un fichier binaire
+            try:
+                with open(file_path, 'rb') as f:
+                    header = f.read(4)
+                    # Les payloads Fusée commencent généralement par des bytes spécifiques
+                    self.add_log(f"✓ Validation réussie - Taille: {file_size_kb:.1f}KB")
+            except Exception as e:
+                errors.append(f"Impossible de lire le fichier: {str(e)}")
+                self.add_log(f"❌ Erreur: Impossible de lire le fichier")
+                return False, errors
+            
+            return True, []
+            
+        except Exception as e:
+            errors.append(f"Erreur lors de la validation: {str(e)}")
+            self.add_log(f"❌ Erreur: {str(e)}")
+            return False, errors
+    
     def select_payload(self):
         """Ouvre le dialogue de sélection de payload"""
         file_path, _ = QFileDialog.getOpenFileName(
@@ -860,31 +1484,94 @@ class PayloadInjectorApp(QMainWindow):
         )
         
         if file_path:
-            self.payload_path = file_path
-            filename = os.path.basename(file_path)
-            self.payload_label.setText(f'📄 {filename}\n{file_path}')
-            self.update_buttons_state()
+            # Valider le payload
+            is_valid, errors = self.validate_payload(file_path)
+            
+            if is_valid:
+                self.payload_path = file_path
+                filename = os.path.basename(file_path)
+                file_size = os.path.getsize(file_path) / 1024
+                self.payload_label.setText(f'📄 {filename}\n{file_path}\n✓ Taille: {file_size:.1f}KB')
+                self.update_buttons_state()
+            else:
+                # Afficher le message d'erreur
+                error_msg = "\n".join(errors)
+                NotificationManager.play_error_sound()
+                NotificationManager.show_notification("Erreur de validation", "Le payload n'est pas valide")
+                CustomDialog.show_dialog(
+                    self,
+                    "Erreur de validation",
+                    f"Le payload n'est pas valide:\n\n{error_msg}",
+                    self.dark_mode
+                )
+                self.payload_path = ''
+                self.payload_label.setText('No payload selected\n\n(ou glissez un fichier ici)')
+                self.update_buttons_state()
+    
+    def load_payload_from_drop(self, file_path):
+        """Charge un payload depuis drag and drop"""
+        if file_path:
+            self.add_log(f"📥 Payload droppé: {os.path.basename(file_path)}")
+            
+            # Valider le payload
+            is_valid, errors = self.validate_payload(file_path)
+            
+            if is_valid:
+                self.payload_path = file_path
+                filename = os.path.basename(file_path)
+                file_size = os.path.getsize(file_path) / 1024
+                self.payload_label.setText(f'📄 {filename}\n{file_path}\n✓ Taille: {file_size:.1f}KB')
+                self.add_log(f"✓ Payload chargé avec succès: {filename}")
+                self.update_buttons_state()
+            else:
+                # Afficher le message d'erreur
+                error_msg = "\n".join(errors)
+                NotificationManager.play_error_sound()
+                NotificationManager.show_notification("Erreur de validation", "Le payload n'est pas valide")
+                CustomDialog.show_dialog(
+                    self,
+                    "Erreur de validation",
+                    f"Le payload n'est pas valide:\n\n{error_msg}",
+                    self.dark_mode
+                )
+                self.payload_path = ''
+                self.payload_label.setText('No payload selected\n\n(ou glissez un fichier ici)')
+                self.update_buttons_state()
     
     def inject_payload(self):
         """Injecte le payload sélectionné"""
+        if not self.payload_path:
+            self.add_log("❌ Aucun payload sélectionné")
+            return
+        
+        # Ré-valider le payload avant l'injection
+        is_valid, errors = self.validate_payload(self.payload_path)
+        if not is_valid:
+            self.add_log("❌ Payload invalide - Injection annulée")
+            NotificationManager.play_error_sound()
+            NotificationManager.show_notification("Erreur", "Payload invalide pour injection")
+            CustomDialog.show_dialog(self, "Erreur", "Le payload n'est pas valide pour l'injection", self.dark_mode)
+            return
+            
         args = mock_arguments.MockArguments()
         args.payload = self.payload_path
         args.relocator = self.resource_path('intermezzo.bin')
         
         try:
+            self.add_log("🚀 Début de l'injection...")
             self.status_label.setText('🚀 Injecting payload...')
             QApplication.processEvents()
             
             fusee.do_hax(args)
             
-            QMessageBox.information(
-                self,
-                "Success",
-                "Payload injected successfully!\nYour Switch should now boot the payload."
-            )
+            self.add_log("✓ Injection réussie!")
+            NotificationManager.play_success_sound()
+            NotificationManager.show_notification("Succès", "Payload injected successfully!")
+            CustomDialog.show_dialog(self, "Succès", "Payload injected successfully!\nYour Switch should now boot the payload.", self.dark_mode)
             
         except usb.core.USBError as e:
             if e.errno == 13:
+                self.add_log(f"❌ Erreur USB: Permission refusée")
                 QMessageBox.warning(
                     self,
                     "USB Permission Denied",
@@ -900,10 +1587,16 @@ class PayloadInjectorApp(QMainWindow):
                     "If the Switch doesn't respond, it may be patched (incompatible with RCM)."
                 )
             else:
-                QMessageBox.critical(self, "USB Error", str(e))
+                self.add_log(f"❌ Erreur USB: {str(e)}")
+                NotificationManager.play_error_sound()
+                NotificationManager.show_notification("Erreur USB", str(e))
+                CustomDialog.show_dialog(self, "Erreur USB", str(e), self.dark_mode)
                 
         except Exception as e:
-            QMessageBox.critical(self, "Error", str(e))
+            self.add_log(f"❌ Erreur: {str(e)}")
+            NotificationManager.play_error_sound()
+            NotificationManager.show_notification("Erreur", str(e))
+            CustomDialog.show_dialog(self, "Erreur", str(e), self.dark_mode)
         
         finally:
             if self.device_found:
@@ -911,24 +1604,30 @@ class PayloadInjectorApp(QMainWindow):
     
     def mount_sd(self):
         """Monte la carte SD de la Switch sur le PC"""
+        if not self.device_found:
+            self.add_log("❌ Aucun appareil détecté")
+            CustomDialog.show_dialog(self, "No Device", "Please connect a Switch in RCM mode first.", self.dark_mode)
+            return
+            
         args = mock_arguments.MockArguments()
         args.payload = self.resource_path('memloader.bin')
         args.relocator = self.resource_path('intermezzo.bin')
         
         try:
+            self.add_log("💾 Montage de la carte SD...")
             self.status_label.setText('💾 Mounting SD card...')
             QApplication.processEvents()
             
             fusee.do_hax(args)
             
-            QMessageBox.information(
-                self,
-                "Success",
-                "SD card mounted successfully!\nYou should now see the SD card on your PC."
-            )
+            self.add_log("✓ Carte SD montée avec succès!")
+            NotificationManager.play_success_sound()
+            NotificationManager.show_notification("Succès", "SD card mounted successfully!")
+            CustomDialog.show_dialog(self, "Succès", "SD card mounted successfully!\nYou should now see the SD card on your PC.", self.dark_mode)
             
         except usb.core.USBError as e:
             if e.errno == 13:
+                self.add_log(f"❌ Erreur USB: Permission refusée")
                 QMessageBox.warning(
                     self,
                     "USB Permission Denied",
@@ -943,10 +1642,12 @@ class PayloadInjectorApp(QMainWindow):
                     "3. Unplug and replug the Switch."
                 )
             else:
-                QMessageBox.critical(self, "USB Error", str(e))
+                self.add_log(f"❌ Erreur USB: {str(e)}")
+                CustomDialog.show_dialog(self, "USB Error", str(e), self.dark_mode)
                 
         except Exception as e:
-            QMessageBox.critical(self, "Error", str(e))
+            self.add_log(f"❌ Erreur: {str(e)}")
+            CustomDialog.show_dialog(self, "Erreur", str(e), self.dark_mode)
         
         finally:
             if self.device_found:
@@ -983,6 +1684,7 @@ class PayloadInjectorApp(QMainWindow):
         self.payload_path = path
         filename = os.path.basename(path)
         self.payload_label.setText(f'📄 {filename}\n{path}')
+        self.add_log(f"⭐ Favori sélectionné: {filename}")
         self.update_buttons_state()
     
     def add_favorite(self):
@@ -991,23 +1693,34 @@ class PayloadInjectorApp(QMainWindow):
             self.favorites.append(self.payload_path)
             self.save_favorites()
             self.update_favorites_list()
-            QMessageBox.information(self, "Success", "Payload added to favorites!")
+            filename = os.path.basename(self.payload_path)
+            self.add_log(f"⭐ Favori ajouté: {filename}")
+            NotificationManager.play_success_sound()
+            NotificationManager.show_notification("Succès", f"Payload '{filename}' added to favorites!")
+            CustomDialog.show_dialog(self, "Succès", "Payload added to favorites!", self.dark_mode)
         elif self.payload_path in self.favorites:
-            QMessageBox.information(self, "Info", "This payload is already in favorites.")
+            self.add_log(f"ℹ️  Favori déjà présent")
+            CustomDialog.show_dialog(self, "Info", "This payload is already in favorites.", self.dark_mode)
         else:
-            QMessageBox.warning(self, "Warning", "Please select a payload first.")
+            self.add_log(f"❌ Aucun payload sélectionné")
+            CustomDialog.show_dialog(self, "Attention", "Please select a payload first.", self.dark_mode)
     
     def remove_favorite(self):
         """Supprime le favori sélectionné"""
         current_item = self.favorites_list.currentItem()
         if current_item:
             path = current_item.data(Qt.UserRole)
+            filename = os.path.basename(path)
             self.favorites.remove(path)
             self.save_favorites()
             self.update_favorites_list()
-            QMessageBox.information(self, "Success", "Favorite removed!")
+            self.add_log(f"⭐ Favori supprimé: {filename}")
+            NotificationManager.play_warning_sound()
+            NotificationManager.show_notification("Info", f"Favorite '{filename}' removed!")
+            CustomDialog.show_dialog(self, "Succès", "Favorite removed!", self.dark_mode)
         else:
-            QMessageBox.warning(self, "Warning", "Please select a favorite to remove.")
+            self.add_log(f"❌ Aucun favori sélectionné pour suppression")
+            CustomDialog.show_dialog(self, "Attention", "Please select a favorite to remove.", self.dark_mode)
     
     def update_buttons_state(self):
         """Met à jour l'état des boutons selon l'état de l'application"""

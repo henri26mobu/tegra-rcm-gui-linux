@@ -5,6 +5,8 @@ Design moderne avec effets de transparence et animations
 
 import sys
 import os
+import locale
+import json
 from datetime import datetime
 from threading import Thread
 import winreg
@@ -30,6 +32,306 @@ class LogSignals(QObject):
     new_log = pyqtSignal(str)
 
 log_signals = LogSignals()
+
+
+class TranslationManager:
+    """Gère les traductions de l'interface"""
+    
+    TRANSLATIONS = {
+        'fr': {
+            'app_title': 'Payload Injector - Switch RCM',
+            'main_title': 'FUSÉE LAUNCHER',
+            'favorites': 'FAVORITES',
+            'logs': 'LOGS',
+            'select_payload': 'Sélectionner Payload',
+            'inject_payload': 'Injecter Payload',
+            'mount_sd': 'Monter SD',
+            'add': 'Ajouter',
+            'remove': 'Supprimer',
+            'change_theme': 'Changer de thème',
+            'change_language': 'Changer de langue',
+            'open_logs': 'Ouvrir les logs en plein écran',
+            'tooltip_select': 'Sélectionner Payload (Ctrl+O)',
+            'tooltip_inject': 'Injecter Payload (Ctrl+I)',
+            'tooltip_mount': 'Monter SD sur PC (Ctrl+M)',
+            'tooltip_add_fav': 'Ajouter aux favoris (Ctrl+F)',
+            'tooltip_remove_fav': 'Supprimer des favoris (Ctrl+R)',
+            'tooltip_logs': 'Afficher les logs (Ctrl+L)',
+            'tooltip_theme': 'Changer de thème - Mode actuel: {} (Ctrl+T)',
+            'theme_system': '🖥️ Système',
+            'theme_dark': '🌙 Sombre',
+            'theme_light': '☀️ Clair',
+            'lang_auto': '🌐 Auto ({})',
+            'lang_fr': '🇫🇷 Français',
+            'lang_en': '🇬🇧 English',
+            'lang_es': '🇪🇸 Español',
+            'lang_de': '🇩🇪 Deutsch',
+            'log_app_started': 'Application démarrée',
+            'log_usb_error': '⚠️  ERREUR: {}',
+            'log_usb_ok': '✓ USB backend initialisé',
+            'log_switch_detected': '✓ Switch détectée en mode RCM',
+            'log_switch_disconnected': '⚠️  Switch déconnectée',
+            'log_theme_changed': '🎨 Thème changé: {}',
+            'log_language_changed': '🌐 Langue changée: {}',
+            'log_file_not_exist': '❌ Erreur: Le fichier n\'existe pas - {}',
+            'log_invalid_extension': '❌ Erreur: Extension invalide - doit être .bin',
+            'log_file_empty': '❌ Erreur: Le fichier est vide',
+            'log_file_too_small': '⚠️  Avertissement: Fichier très petit ({}KB)',
+            'log_file_too_large': '⚠️  Avertissement: Fichier très gros ({}MB)',
+            'log_validation_ok': '✓ Validation réussie - Taille: {}KB',
+            'log_cannot_read': '❌ Erreur: Impossible de lire le fichier',
+            'log_dropped': '📥 Payload droppé: {}',
+            'log_loaded': '✓ Payload chargé avec succès: {}',
+            'log_no_payload': '❌ Aucun payload sélectionné',
+            'log_invalid_payload': '❌ Payload invalide - Injection annulée',
+            'log_injection_start': '🚀 Début de l\'injection...',
+            'log_injection_success': '✓ Injection réussie!',
+            'log_usb_permission': '❌ Erreur USB: Permission refusée',
+            'log_no_device': '❌ Aucun appareil détecté',
+            'log_mount_start': '💾 Montage de la carte SD...',
+            'log_mount_success': '✓ Carte SD montée avec succès!',
+            'log_fav_selected': '⭐ Favori sélectionné: {}',
+            'log_fav_added': '⭐ Favori ajouté: {}',
+            'log_fav_exists': 'ℹ️  Favori déjà présent',
+            'log_fav_removed': '⭐ Favori supprimé: {}',
+            'log_no_fav_selected': '❌ Aucun favori sélectionné pour suppression',
+            'status_looking': 'Recherche d\'appareil...',
+            'status_found': 'Appareil détecté!',
+            'status_ready': 'PRÊT',
+            'status_injecting': '🚀 Injection en cours...',
+            'status_mounting': '💾 Montage de la carte SD...',
+            'status_driver_error': 'Driver USB non trouvé - Voir l\'aide',
+            'payload_selection': 'SÉLECTION DU PAYLOAD',
+            'no_payload': 'Aucun payload sélectionné\n\n(ou glissez un fichier ici)',
+            'payload_info': '📄 {}\n{}\n✓ Taille: {}KB',
+        },
+        'en': {
+            'app_title': 'Payload Injector - Switch RCM',
+            'main_title': 'FUSÉE LAUNCHER',
+            'favorites': 'FAVORITES',
+            'logs': 'LOGS',
+            'select_payload': 'Select Payload',
+            'inject_payload': 'Inject Payload',
+            'mount_sd': 'Mount SD',
+            'add': 'Add',
+            'remove': 'Remove',
+            'change_theme': 'Change theme',
+            'change_language': 'Change language',
+            'open_logs': 'Open logs in fullscreen',
+            'tooltip_select': 'Select Payload (Ctrl+O)',
+            'tooltip_inject': 'Inject Payload (Ctrl+I)',
+            'tooltip_mount': 'Mount SD on PC (Ctrl+M)',
+            'tooltip_add_fav': 'Add to Favorites (Ctrl+F)',
+            'tooltip_remove_fav': 'Remove from Favorites (Ctrl+R)',
+            'tooltip_logs': 'Show Logs (Ctrl+L)',
+            'tooltip_theme': 'Change theme - Current mode: {} (Ctrl+T)',
+            'theme_system': '🖥️ System',
+            'theme_dark': '🌙 Dark',
+            'theme_light': '☀️ Light',
+            'lang_auto': '🌐 Auto ({})',
+            'lang_fr': '🇫🇷 Français',
+            'lang_en': '🇬🇧 English',
+            'lang_es': '🇪🇸 Español',
+            'lang_de': '🇩🇪 Deutsch',
+            'log_app_started': 'Application started',
+            'log_usb_error': '⚠️  ERROR: {}',
+            'log_usb_ok': '✓ USB backend initialized',
+            'log_switch_detected': '✓ Switch detected in RCM mode',
+            'log_switch_disconnected': '⚠️  Switch disconnected',
+            'log_theme_changed': '🎨 Theme changed: {}',
+            'log_language_changed': '🌐 Language changed: {}',
+            'log_file_not_exist': '❌ Error: File does not exist - {}',
+            'log_invalid_extension': '❌ Error: Invalid extension - must be .bin',
+            'log_file_empty': '❌ Error: File is empty',
+            'log_file_too_small': '⚠️  Warning: File very small ({}KB)',
+            'log_file_too_large': '⚠️  Warning: File very large ({}MB)',
+            'log_validation_ok': '✓ Validation successful - Size: {}KB',
+            'log_cannot_read': '❌ Error: Cannot read file',
+            'log_dropped': '📥 Payload dropped: {}',
+            'log_loaded': '✓ Payload loaded successfully: {}',
+            'log_no_payload': '❌ No payload selected',
+            'log_invalid_payload': '❌ Invalid payload - Injection cancelled',
+            'log_injection_start': '🚀 Starting injection...',
+            'log_injection_success': '✓ Injection successful!',
+            'log_usb_permission': '❌ USB Error: Permission denied',
+            'log_no_device': '❌ No device detected',
+            'log_mount_start': '💾 Mounting SD card...',
+            'log_mount_success': '✓ SD card mounted successfully!',
+            'log_fav_selected': '⭐ Favorite selected: {}',
+            'log_fav_added': '⭐ Favorite added: {}',
+            'log_fav_exists': 'ℹ️  Favorite already exists',
+            'log_fav_removed': '⭐ Favorite removed: {}',
+            'log_no_fav_selected': '❌ No favorite selected for removal',
+            'status_looking': 'Looking for Device...',
+            'status_found': 'Device Found!',
+            'status_ready': 'READY',
+            'status_injecting': '🚀 Injecting payload...',
+            'status_mounting': '💾 Mounting SD card...',
+            'status_driver_error': 'USB Driver Not Found - See Help',
+            'payload_selection': 'PAYLOAD SELECTION',
+            'no_payload': 'No payload selected\n\n(or drag a file here)',
+            'payload_info': '📄 {}\n{}\n✓ Size: {}KB',
+        },
+        'es': {
+            'app_title': 'Inyector de Payload - Switch RCM',
+            'main_title': 'FUSÉE LAUNCHER',
+            'favorites': 'FAVORITOS',
+            'logs': 'REGISTROS',
+            'select_payload': 'Seleccionar Payload',
+            'inject_payload': 'Inyectar Payload',
+            'mount_sd': 'Montar SD',
+            'add': 'Añadir',
+            'remove': 'Eliminar',
+            'change_theme': 'Cambiar tema',
+            'change_language': 'Cambiar idioma',
+            'open_logs': 'Abrir registros en pantalla completa',
+            'tooltip_select': 'Seleccionar Payload (Ctrl+O)',
+            'tooltip_inject': 'Inyectar Payload (Ctrl+I)',
+            'tooltip_mount': 'Montar SD en PC (Ctrl+M)',
+            'tooltip_add_fav': 'Añadir a favoritos (Ctrl+F)',
+            'tooltip_remove_fav': 'Eliminar de favoritos (Ctrl+R)',
+            'tooltip_logs': 'Mostrar registros (Ctrl+L)',
+            'tooltip_theme': 'Cambiar tema - Modo actual: {} (Ctrl+T)',
+            'theme_system': '🖥️ Sistema',
+            'theme_dark': '🌙 Oscuro',
+            'theme_light': '☀️ Claro',
+            'lang_auto': '🌐 Auto ({})',
+            'lang_fr': '🇫🇷 Français',
+            'lang_en': '🇬🇧 English',
+            'lang_es': '🇪🇸 Español',
+            'lang_de': '🇩🇪 Deutsch',
+            'log_app_started': 'Aplicación iniciada',
+            'log_usb_error': '⚠️  ERROR: {}',
+            'log_usb_ok': '✓ Backend USB inicializado',
+            'log_switch_detected': '✓ Switch detectado en modo RCM',
+            'log_switch_disconnected': '⚠️  Switch desconectado',
+            'log_theme_changed': '🎨 Tema cambiado: {}',
+            'log_language_changed': '🌐 Idioma cambiado: {}',
+            'log_file_not_exist': '❌ Error: El archivo no existe - {}',
+            'log_invalid_extension': '❌ Error: Extensión inválida - debe ser .bin',
+            'log_file_empty': '❌ Error: El archivo está vacío',
+            'log_file_too_small': '⚠️  Advertencia: Archivo muy pequeño ({}KB)',
+            'log_file_too_large': '⚠️  Advertencia: Archivo muy grande ({}MB)',
+            'log_validation_ok': '✓ Validación exitosa - Tamaño: {}KB',
+            'log_cannot_read': '❌ Error: No se puede leer el archivo',
+            'log_dropped': '📥 Payload soltado: {}',
+            'log_loaded': '✓ Payload cargado exitosamente: {}',
+            'log_no_payload': '❌ Ningún payload seleccionado',
+            'log_invalid_payload': '❌ Payload inválido - Inyección cancelada',
+            'log_injection_start': '🚀 Iniciando inyección...',
+            'log_injection_success': '✓ ¡Inyección exitosa!',
+            'log_usb_permission': '❌ Error USB: Permiso denegado',
+            'log_no_device': '❌ Ningún dispositivo detectado',
+            'log_mount_start': '💾 Montando tarjeta SD...',
+            'log_mount_success': '✓ ¡Tarjeta SD montada exitosamente!',
+            'log_fav_selected': '⭐ Favorito seleccionado: {}',
+            'log_fav_added': '⭐ Favorito añadido: {}',
+            'log_fav_exists': 'ℹ️  Favorito ya existe',
+            'log_fav_removed': '⭐ Favorito eliminado: {}',
+            'log_no_fav_selected': '❌ Ningún favorito seleccionado para eliminar',
+            'status_looking': 'Buscando dispositivo...',
+            'status_found': '¡Dispositivo detectado!',
+            'status_ready': 'LISTO',
+            'status_injecting': '🚀 Inyectando payload...',
+            'status_mounting': '💾 Montando tarjeta SD...',
+            'status_driver_error': 'Driver USB no encontrado - Ver ayuda',
+            'payload_selection': 'SELECCIÓN DE PAYLOAD',
+            'no_payload': 'Ningún payload seleccionado\n\n(o arrastra un archivo aquí)',
+            'payload_info': '📄 {}\n{}\n✓ Tamaño: {}KB',
+        },
+        'de': {
+            'app_title': 'Payload Injektor - Switch RCM',
+            'main_title': 'FUSÉE LAUNCHER',
+            'favorites': 'FAVORITEN',
+            'logs': 'PROTOKOLLE',
+            'select_payload': 'Payload auswählen',
+            'inject_payload': 'Payload injizieren',
+            'mount_sd': 'SD mounten',
+            'add': 'Hinzufügen',
+            'remove': 'Entfernen',
+            'change_theme': 'Design ändern',
+            'change_language': 'Sprache ändern',
+            'open_logs': 'Protokolle im Vollbildmodus öffnen',
+            'tooltip_select': 'Payload auswählen (Ctrl+O)',
+            'tooltip_inject': 'Payload injizieren (Ctrl+I)',
+            'tooltip_mount': 'SD auf PC mounten (Ctrl+M)',
+            'tooltip_add_fav': 'Zu Favoriten hinzufügen (Ctrl+F)',
+            'tooltip_remove_fav': 'Von Favoriten entfernen (Ctrl+R)',
+            'tooltip_logs': 'Protokolle anzeigen (Ctrl+L)',
+            'tooltip_theme': 'Design ändern - Aktueller Modus: {} (Ctrl+T)',
+            'theme_system': '🖥️ System',
+            'theme_dark': '🌙 Dunkel',
+            'theme_light': '☀️ Hell',
+            'lang_auto': '🌐 Auto ({})',
+            'lang_fr': '🇫🇷 Français',
+            'lang_en': '🇬🇧 English',
+            'lang_es': '🇪🇸 Español',
+            'lang_de': '🇩🇪 Deutsch',
+            'log_app_started': 'Anwendung gestartet',
+            'log_usb_error': '⚠️  FEHLER: {}',
+            'log_usb_ok': '✓ USB-Backend initialisiert',
+            'log_switch_detected': '✓ Switch im RCM-Modus erkannt',
+            'log_switch_disconnected': '⚠️  Switch getrennt',
+            'log_theme_changed': '🎨 Design geändert: {}',
+            'log_language_changed': '🌐 Sprache geändert: {}',
+            'log_file_not_exist': '❌ Fehler: Datei existiert nicht - {}',
+            'log_invalid_extension': '❌ Fehler: Ungültige Erweiterung - muss .bin sein',
+            'log_file_empty': '❌ Fehler: Datei ist leer',
+            'log_file_too_small': '⚠️  Warnung: Datei sehr klein ({}KB)',
+            'log_file_too_large': '⚠️  Warnung: Datei sehr groß ({}MB)',
+            'log_validation_ok': '✓ Validierung erfolgreich - Größe: {}KB',
+            'log_cannot_read': '❌ Fehler: Datei kann nicht gelesen werden',
+            'log_dropped': '📥 Payload abgelegt: {}',
+            'log_loaded': '✓ Payload erfolgreich geladen: {}',
+            'log_no_payload': '❌ Kein Payload ausgewählt',
+            'log_invalid_payload': '❌ Ungültiger Payload - Injektion abgebrochen',
+            'log_injection_start': '🚀 Injektion wird gestartet...',
+            'log_injection_success': '✓ Injektion erfolgreich!',
+            'log_usb_permission': '❌ USB-Fehler: Zugriff verweigert',
+            'log_no_device': '❌ Kein Gerät erkannt',
+            'log_mount_start': '💾 SD-Karte wird gemountet...',
+            'log_mount_success': '✓ SD-Karte erfolgreich gemountet!',
+            'log_fav_selected': '⭐ Favorit ausgewählt: {}',
+            'log_fav_added': '⭐ Favorit hinzugefügt: {}',
+            'log_fav_exists': 'ℹ️  Favorit existiert bereits',
+            'log_fav_removed': '⭐ Favorit entfernt: {}',
+            'log_no_fav_selected': '❌ Kein Favorit zum Entfernen ausgewählt',
+            'status_looking': 'Suche nach Gerät...',
+            'status_found': 'Gerät gefunden!',
+            'status_ready': 'BEREIT',
+            'status_injecting': '🚀 Payload wird injiziert...',
+            'status_mounting': '💾 SD-Karte wird gemountet...',
+            'status_driver_error': 'USB-Treiber nicht gefunden - Siehe Hilfe',
+            'payload_selection': 'PAYLOAD-AUSWAHL',
+            'no_payload': 'Kein Payload ausgewählt\n\n(oder Datei hier ablegen)',
+            'payload_info': '📄 {}\n{}\n✓ Größe: {}KB',
+        }
+    }
+    
+    @staticmethod
+    def get_system_language():
+        """Détecte la langue système"""
+        try:
+            # Utiliser locale.getlocale() au lieu de getdefaultlocale()
+            sys_lang = locale.getlocale()[0]
+            if sys_lang:
+                lang_code = sys_lang.split('_')[0].lower()
+                if lang_code in TranslationManager.TRANSLATIONS:
+                    return lang_code
+        except:
+            pass
+        return 'en'  # Par défaut: anglais
+    
+    @staticmethod
+    def get_language_name(code):
+        """Retourne le nom complet de la langue"""
+        names = {
+            'fr': 'Français',
+            'en': 'English',
+            'es': 'Español',
+            'de': 'Deutsch'
+        }
+        return names.get(code, 'English')
 
 
 class NotificationManager:
@@ -564,6 +866,34 @@ class IconCreator:
         
         painter.end()
         return QIcon(pixmap)
+    
+    @staticmethod
+    def create_language_icon(size=32, color="#0088ff"):
+        """Crée une icône de globe pour le changement de langue"""
+        pixmap = QPixmap(size, size)
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.Antialiasing)
+        
+        painter.setPen(QPen(QColor(color), 2))
+        painter.setBrush(QBrush(Qt.NoBrush))
+        
+        # Cercle du globe
+        painter.drawEllipse(4, 4, size-8, size-8)
+        
+        # Lignes horizontales
+        painter.drawLine(4, size//2, size-4, size//2)
+        painter.drawArc(6, 8, size-12, (size-16)//2, 0, 180*16)
+        painter.drawArc(6, size//2+4, size-12, (size-16)//2, 0, -180*16)
+        
+        # Ligne verticale
+        painter.drawLine(size//2, 4, size//2, size-4)
+        
+        # Ligne courbe
+        painter.drawArc(8, 4, size-16, size-8, -45*16, 270*16)
+        
+        painter.end()
+        return QIcon(pixmap)
 
 
 class ModernButton(QPushButton):
@@ -599,12 +929,18 @@ class PayloadInjectorApp(QMainWindow):
     def __init__(self):
         super().__init__()
         
+        # Langue par défaut (système)
+        self.language_mode = "auto"  # "auto", "fr", "en", "es", "de"
+        self.current_language = TranslationManager.get_system_language()
+        self.load_language_preference()
+        
         # Thème par défaut (système)
         self.theme_mode = "system"  # "dark", "light", "system"
         self.dark_mode = ThemeDetector.get_system_theme()
         
         # Chemin des fichiers
         self.favorites_file = self.resource_path("favorites.txt")
+        self.language_file = self.resource_path("language.json")
         self.favorites = self.load_favorites()
         
         # Ajouter hekate par défaut
@@ -633,6 +969,34 @@ class PayloadInjectorApp(QMainWindow):
         # Fenêtre des logs séparée
         self.logs_window = None
     
+    def tr(self, key, *args):
+        """Retourne la traduction pour la clé donnée"""
+        translations = TranslationManager.TRANSLATIONS.get(self.current_language, TranslationManager.TRANSLATIONS['en'])
+        text = translations.get(key, key)
+        if args:
+            return text.format(*args)
+        return text
+    
+    def load_language_preference(self):
+        """Charge la préférence de langue depuis le fichier"""
+        try:
+            if os.path.exists(self.language_file):
+                with open(self.language_file, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    self.language_mode = data.get('mode', 'auto')
+                    if self.language_mode != 'auto':
+                        self.current_language = self.language_mode
+        except:
+            pass
+    
+    def save_language_preference(self):
+        """Sauvegarde la préférence de langue dans un fichier"""
+        try:
+            with open(self.language_file, 'w', encoding='utf-8') as f:
+                json.dump({'mode': self.language_mode}, f)
+        except:
+            pass
+    
     @staticmethod
     def resource_path(filename):
         """Retourne le chemin absolu d'une ressource"""
@@ -644,7 +1008,7 @@ class PayloadInjectorApp(QMainWindow):
     
     def init_ui(self):
         """Initialise l'interface utilisateur"""
-        self.setWindowTitle('Payload Injector - Switch RCM')
+        self.setWindowTitle(self.tr('app_title'))
         self.setFixedSize(1400, 900)  # Taille augmentée
         
         # Icône de la fenêtre
@@ -668,7 +1032,7 @@ class PayloadInjectorApp(QMainWindow):
         header_layout.addStretch()
         
         # Titre avec effet de gradient
-        title_label = QLabel('FUSÉE LAUNCHER')
+        title_label = QLabel(self.tr('main_title'))
         title_label.setAlignment(Qt.AlignCenter)
         title_font = QFont('Century Gothic', 38, QFont.Bold)
         title_font.setLetterSpacing(QFont.AbsoluteSpacing, 3)
@@ -678,13 +1042,34 @@ class PayloadInjectorApp(QMainWindow):
         # Spacer pour centrer le titre
         header_layout.addStretch()
         
+        # Bouton de changement de langue
+        self.btn_language = QPushButton()
+        self.btn_language.setIcon(IconCreator.create_language_icon(24))
+        self.btn_language.setIconSize(QSize(24, 24))
+        self.btn_language.setFixedSize(45, 45)
+        self.btn_language.setCursor(Qt.PointingHandCursor)
+        self.btn_language.setToolTip(self.tr('change_language'))
+        self.btn_language.clicked.connect(self.show_language_menu)
+        self.btn_language.setStyleSheet("""
+            QPushButton {
+                background: rgba(0, 136, 255, 0.2);
+                border: 1px solid rgba(0, 136, 255, 0.3);
+                border-radius: 22px;
+            }
+            QPushButton:hover {
+                background: rgba(0, 136, 255, 0.3);
+                border: 1px solid rgba(0, 136, 255, 0.5);
+            }
+        """)
+        header_layout.addWidget(self.btn_language)
+        
         # Bouton de changement de thème
         self.btn_theme = QPushButton()
         self.btn_theme.setIcon(IconCreator.create_theme_icon(24, self.dark_mode))
         self.btn_theme.setIconSize(QSize(24, 24))
         self.btn_theme.setFixedSize(45, 45)
         self.btn_theme.setCursor(Qt.PointingHandCursor)
-        self.btn_theme.setToolTip("Changer de thème")
+        self.btn_theme.setToolTip(self.tr('change_theme'))
         self.btn_theme.clicked.connect(self.show_theme_menu)
         self.btn_theme.setStyleSheet("""
             QPushButton {
@@ -715,7 +1100,7 @@ class PayloadInjectorApp(QMainWindow):
         status_layout.addWidget(self.progress_bar)
         
         # Label de statut
-        self.status_label = QLabel('Looking for Device...')
+        self.status_label = QLabel(self.tr('status_looking'))
         self.status_label.setAlignment(Qt.AlignCenter)
         status_font = QFont('Segoe UI', 13, QFont.Medium)
         self.status_label.setFont(status_font)
@@ -734,14 +1119,14 @@ class PayloadInjectorApp(QMainWindow):
         left_layout.setSpacing(15)
         
         # Titre de la section
-        payload_title = QLabel('PAYLOAD SELECTION')
+        payload_title = QLabel(self.tr('payload_selection'))
         payload_font = QFont('Segoe UI', 16, QFont.Bold)
         payload_font.setLetterSpacing(QFont.AbsoluteSpacing, 1.5)
         payload_title.setFont(payload_font)
         left_layout.addWidget(payload_title)
         
         # Bouton de sélection
-        self.btn_select = ModernButton('Select Payload')
+        self.btn_select = ModernButton(self.tr('select_payload'))
         self.btn_select.setIcon(IconCreator.create_folder_icon(28))
         self.btn_select.setIconSize(QSize(28, 28))
         self.btn_select.setMinimumHeight(50)
@@ -750,7 +1135,7 @@ class PayloadInjectorApp(QMainWindow):
         left_layout.addWidget(self.btn_select)
         
         # Affichage du fichier sélectionné (zone de drag and drop)
-        self.payload_label = DropZoneLabel('No payload selected\n\n(ou glissez un fichier ici)')
+        self.payload_label = DropZoneLabel(self.tr('no_payload'))
         payload_font = QFont('Segoe UI', 16, QFont.Light)
         payload_font.setLetterSpacing(QFont.AbsoluteSpacing, 0.5)
         self.payload_label.setFont(payload_font)
@@ -766,7 +1151,7 @@ class PayloadInjectorApp(QMainWindow):
         left_layout.addStretch()
         
         # Bouton d'injection principal
-        self.btn_inject = ModernButton('INJECT PAYLOAD')
+        self.btn_inject = ModernButton(self.tr('inject_payload').upper())
         self.btn_inject.setIcon(IconCreator.create_rocket_icon(32, icon_color if 'icon_color' in locals() else "#ffffff"))
         self.btn_inject.setIconSize(QSize(32, 32))
         self.btn_inject.setMinimumHeight(70)
@@ -779,7 +1164,7 @@ class PayloadInjectorApp(QMainWindow):
         left_layout.addWidget(self.btn_inject)
         
         # Bouton de montage SD
-        self.btn_mount = ModernButton('MOUNT SD ON PC')
+        self.btn_mount = ModernButton(self.tr('mount_sd').upper())
         self.btn_mount.setIcon(IconCreator.create_disk_icon(28))
         self.btn_mount.setIconSize(QSize(28, 28))
         self.btn_mount.setMinimumHeight(60)
@@ -800,7 +1185,7 @@ class PayloadInjectorApp(QMainWindow):
         right_layout.setSpacing(15)
         
         # Titre de la section
-        fav_title = QLabel('FAVORITES')
+        fav_title = QLabel(self.tr('favorites'))
         fav_font = QFont('Segoe UI', 16, QFont.Bold)
         fav_font.setLetterSpacing(QFont.AbsoluteSpacing, 1)
         fav_title.setFont(fav_font)
@@ -815,7 +1200,7 @@ class PayloadInjectorApp(QMainWindow):
         # Boutons de gestion des favoris
         fav_buttons_layout = QHBoxLayout()
         
-        self.btn_add_fav = ModernButton('Add')
+        self.btn_add_fav = ModernButton(self.tr('add'))
         self.btn_add_fav.setIcon(IconCreator.create_plus_icon(24))
         self.btn_add_fav.setIconSize(QSize(24, 24))
         self.btn_add_fav.setMinimumHeight(45)
@@ -823,7 +1208,7 @@ class PayloadInjectorApp(QMainWindow):
         self.btn_add_fav.clicked.connect(self.add_favorite)
         fav_buttons_layout.addWidget(self.btn_add_fav)
         
-        self.btn_remove_fav = ModernButton('Remove')
+        self.btn_remove_fav = ModernButton(self.tr('remove'))
         self.btn_remove_fav.setIcon(IconCreator.create_minus_icon(24))
         self.btn_remove_fav.setIconSize(QSize(24, 24))
         self.btn_remove_fav.setMinimumHeight(45)
@@ -840,7 +1225,7 @@ class PayloadInjectorApp(QMainWindow):
         # Zone de logs avec bouton d'expansion
         logs_header_layout = QHBoxLayout()
         
-        logs_label = QLabel('LOGS')
+        logs_label = QLabel(self.tr('logs'))
         logs_label_font = QFont('Segoe UI', 13, QFont.Bold)
         logs_label.setFont(logs_label_font)
         logs_label.setStyleSheet("color: #ff6666;")
@@ -850,7 +1235,7 @@ class PayloadInjectorApp(QMainWindow):
         
         # Bouton pour ouvrir la fenêtre de logs
         self.btn_expand_logs = QPushButton('↔')
-        self.btn_expand_logs.setToolTip("Ouvrir les logs en plein écran")
+        self.btn_expand_logs.setToolTip(self.tr('open_logs'))
         self.btn_expand_logs.setFixedSize(30, 25)
         self.btn_expand_logs.setCursor(Qt.PointingHandCursor)
         self.btn_expand_logs.setStyleSheet("""
@@ -902,27 +1287,27 @@ class PayloadInjectorApp(QMainWindow):
         main_layout.addWidget(self.logs_widget)
         
         # Log initial
-        self.add_log("Application démarrée")
+        self.add_log(self.tr('log_app_started'))
         if self.driver_error:
-            self.add_log(f"⚠️  ERREUR: {self.driver_error}")
+            self.add_log(self.tr('log_usb_error', self.driver_error))
         else:
-            self.add_log("✓ USB backend initialisé")
+            self.add_log(self.tr('log_usb_ok'))
         
         # === RACCOURCIS CLAVIER ===
         self.btn_select.setShortcut("Ctrl+O")
-        self.btn_select.setToolTip("Select Payload (Ctrl+O)")
+        self.btn_select.setToolTip(self.tr('tooltip_select'))
         
         self.btn_inject.setShortcut("Ctrl+I")
-        self.btn_inject.setToolTip("Inject Payload (Ctrl+I)")
+        self.btn_inject.setToolTip(self.tr('tooltip_inject'))
         
         self.btn_mount.setShortcut("Ctrl+M")
-        self.btn_mount.setToolTip("Mount SD on PC (Ctrl+M)")
+        self.btn_mount.setToolTip(self.tr('tooltip_mount'))
         
         self.btn_add_fav.setShortcut("Ctrl+F")
-        self.btn_add_fav.setToolTip("Add to Favorites (Ctrl+F)")
+        self.btn_add_fav.setToolTip(self.tr('tooltip_add_fav'))
         
         self.btn_remove_fav.setShortcut("Ctrl+R")
-        self.btn_remove_fav.setToolTip("Remove from Favorites (Ctrl+R)")
+        self.btn_remove_fav.setToolTip(self.tr('tooltip_remove_fav'))
         
         self.btn_expand_logs.setShortcut("Ctrl+L")
         self.btn_expand_logs.setToolTip("Show Logs (Ctrl+L)")
@@ -1245,6 +1630,151 @@ class PayloadInjectorApp(QMainWindow):
         # Afficher le menu sous le bouton
         menu.exec_(self.btn_theme.mapToGlobal(self.btn_theme.rect().bottomLeft()))
     
+    def show_language_menu(self):
+        """Affiche le menu de sélection de langue"""
+        menu = QMenu(self)
+        
+        # Style du menu selon le thème actuel
+        if self.dark_mode:
+            menu.setStyleSheet("""
+                QMenu {
+                    background: rgba(20, 20, 20, 0.95);
+                    border: 1px solid rgba(0, 136, 255, 0.5);
+                    border-radius: 8px;
+                    padding: 5px;
+                }
+                QMenu::item {
+                    padding: 8px 30px 8px 10px;
+                    color: white;
+                    background: transparent;
+                }
+                QMenu::item:selected {
+                    background: rgba(0, 136, 255, 0.3);
+                    border-radius: 4px;
+                }
+            """)
+        else:
+            menu.setStyleSheet("""
+                QMenu {
+                    background: rgba(255, 255, 255, 0.95);
+                    border: 1px solid rgba(0, 100, 200, 0.5);
+                    border-radius: 8px;
+                    padding: 5px;
+                }
+                QMenu::item {
+                    padding: 8px 30px 8px 10px;
+                    color: black;
+                    background: transparent;
+                }
+                QMenu::item:selected {
+                    background: rgba(200, 220, 255, 0.5);
+                    border-radius: 4px;
+                }
+            """)
+        
+        # Créer les actions pour chaque langue
+        sys_lang_name = TranslationManager.get_language_name(TranslationManager.get_system_language())
+        auto_action = QAction(self.tr('lang_auto', sys_lang_name), self)
+        fr_action = QAction(self.tr('lang_fr'), self)
+        en_action = QAction(self.tr('lang_en'), self)
+        es_action = QAction(self.tr('lang_es'), self)
+        de_action = QAction(self.tr('lang_de'), self)
+        
+        # Rendre les actions checkables et cocher le mode actuel
+        auto_action.setCheckable(True)
+        fr_action.setCheckable(True)
+        en_action.setCheckable(True)
+        es_action.setCheckable(True)
+        de_action.setCheckable(True)
+        
+        if self.language_mode == "auto":
+            auto_action.setChecked(True)
+        elif self.language_mode == "fr":
+            fr_action.setChecked(True)
+        elif self.language_mode == "en":
+            en_action.setChecked(True)
+        elif self.language_mode == "es":
+            es_action.setChecked(True)
+        elif self.language_mode == "de":
+            de_action.setChecked(True)
+        
+        # Connecter les actions
+        auto_action.triggered.connect(lambda: self.set_language("auto"))
+        fr_action.triggered.connect(lambda: self.set_language("fr"))
+        en_action.triggered.connect(lambda: self.set_language("en"))
+        es_action.triggered.connect(lambda: self.set_language("es"))
+        de_action.triggered.connect(lambda: self.set_language("de"))
+        
+        # Ajouter les actions au menu
+        menu.addAction(auto_action)
+        menu.addSeparator()
+        menu.addAction(fr_action)
+        menu.addAction(en_action)
+        menu.addAction(es_action)
+        menu.addAction(de_action)
+        
+        # Afficher le menu sous le bouton
+        menu.exec_(self.btn_language.mapToGlobal(self.btn_language.rect().bottomLeft()))
+    
+    def set_language(self, mode):
+        """Définit la langue selon le mode spécifié: 'auto', 'fr', 'en', 'es', 'de'"""
+        # Ne rien faire si on est déjà dans ce mode
+        if self.language_mode == mode:
+            return
+        
+        # Changer le mode
+        self.language_mode = mode
+        
+        # Définir current_language selon le mode choisi
+        if mode == "auto":
+            self.current_language = TranslationManager.get_system_language()
+        else:
+            self.current_language = mode
+        
+        # Sauvegarder la préférence
+        self.save_language_preference()
+        
+        # Mettre à jour l'interface
+        self.update_interface_texts()
+        
+        # Log du changement
+        lang_name = TranslationManager.get_language_name(self.current_language)
+        self.add_log(self.tr('log_language_changed', lang_name))
+    
+    def update_interface_texts(self):
+        """Met à jour tous les textes de l'interface avec la nouvelle langue"""
+        # Titre de la fenêtre
+        self.setWindowTitle(self.tr('app_title'))
+        
+        # Boutons principaux
+        self.btn_select.setText(self.tr('select_payload'))
+        self.btn_inject.setText(self.tr('inject_payload').upper())
+        self.btn_mount.setText(self.tr('mount_sd').upper())
+        self.btn_add_fav.setText(self.tr('add'))
+        self.btn_remove_fav.setText(self.tr('remove'))
+        
+        # Tooltips
+        self.btn_theme.setToolTip(self.tr('change_theme'))
+        self.btn_language.setToolTip(self.tr('change_language'))
+        self.btn_select.setToolTip(self.tr('tooltip_select'))
+        self.btn_inject.setToolTip(self.tr('tooltip_inject'))
+        self.btn_mount.setToolTip(self.tr('tooltip_mount'))
+        self.btn_add_fav.setToolTip(self.tr('tooltip_add_fav'))
+        self.btn_remove_fav.setToolTip(self.tr('tooltip_remove_fav'))
+        self.btn_expand_logs.setToolTip(self.tr('open_logs'))
+        
+        # Mettre à jour le label payload si vide
+        if not self.payload_path:
+            self.payload_label.setText(self.tr('no_payload'))
+        
+        # Mettre à jour le statut selon l'état actuel
+        if self.driver_error:
+            self.status_label.setText(self.tr('status_driver_error'))
+        elif self.device_found:
+            self.status_label.setText(self.tr('status_found'))
+        else:
+            self.status_label.setText(self.tr('status_looking'))
+    
     def set_theme(self, mode):
         """Définit le thème selon le mode spécifié: 'system', 'dark', ou 'light'"""
         # Ne rien faire si on est déjà dans ce mode
@@ -1316,7 +1846,7 @@ class PayloadInjectorApp(QMainWindow):
             """)
         
         # Log du changement
-        self.add_log(f"🎨 Thème changé: {theme_name}")
+        self.add_log(self.tr('log_theme_changed', theme_name))
     
     def toggle_theme(self):
         """Bascule entre les modes: Système -> Sombre -> Clair -> Système"""
@@ -1327,9 +1857,6 @@ class PayloadInjectorApp(QMainWindow):
             self.set_theme("light")
         else:  # light
             self.set_theme("system")
-
-        # Log le changement de thème
-        self.add_log(f"🎨 Thème changé: {theme_name}")
     
     def show_driver_warning(self):
         """Affiche un avertissement si le driver USB n'est pas disponible"""
@@ -1400,16 +1927,16 @@ class PayloadInjectorApp(QMainWindow):
             self.status_label.setText('Device Found!')
             self.progress_bar.setRange(0, 100)
             self.progress_bar.setValue(100)
-            self.add_log("✓ Switch détectée en mode RCM")
+            self.add_log(self.tr('log_switch_detected'))
             
             # Animation de succès
             self.animate_success()
             
         elif not device and self.device_found:
             self.device_found = False
-            self.status_label.setText('Looking for Device...')
+            self.status_label.setText(self.tr('status_looking'))
             self.progress_bar.setRange(0, 0)
-            self.add_log("⚠️  Switch déconnectée")
+            self.add_log(self.tr('log_switch_disconnected'))
         
         self.update_buttons_state()
     
@@ -1428,13 +1955,13 @@ class PayloadInjectorApp(QMainWindow):
         # Vérifier que le fichier existe
         if not os.path.exists(file_path):
             errors.append("Le fichier n'existe pas")
-            self.add_log(f"❌ Erreur: Le fichier n'existe pas - {file_path}")
+            self.add_log(self.tr('log_file_not_exist', file_path))
             return False, errors
         
         # Vérifier l'extension .bin
         if not file_path.lower().endswith('.bin'):
             errors.append("Le fichier doit avoir l'extension .bin")
-            self.add_log(f"❌ Erreur: Extension invalide - doit être .bin")
+            self.add_log(self.tr('log_invalid_extension'))
             return False, errors
         
         # Vérifier la taille du fichier
@@ -1445,26 +1972,26 @@ class PayloadInjectorApp(QMainWindow):
             # Les payloads Fusée font généralement entre 50KB et 10MB
             if file_size == 0:
                 errors.append("Le fichier est vide")
-                self.add_log(f"❌ Erreur: Le fichier est vide")
+                self.add_log(self.tr('log_file_empty'))
                 return False, errors
             
             if file_size < 50 * 1024:  # Moins de 50KB
                 errors.append(f"Le fichier est trop petit ({file_size_kb:.1f}KB) - suspicion de fichier invalide")
-                self.add_log(f"⚠️  Avertissement: Fichier très petit ({file_size_kb:.1f}KB)")
+                self.add_log(self.tr('log_file_too_small', f"{file_size_kb:.1f}"))
             
             if file_size > 10 * 1024 * 1024:  # Plus de 10MB
                 errors.append(f"Le fichier est trop gros ({file_size_kb / 1024:.1f}MB) - suspicion de fichier invalide")
-                self.add_log(f"⚠️  Avertissement: Fichier très gros ({file_size_kb / 1024:.1f}MB)")
+                self.add_log(self.tr('log_file_too_large', f"{file_size_kb / 1024:.1f}"))
             
             # Vérifier que c'est un fichier binaire
             try:
                 with open(file_path, 'rb') as f:
                     header = f.read(4)
                     # Les payloads Fusée commencent généralement par des bytes spécifiques
-                    self.add_log(f"✓ Validation réussie - Taille: {file_size_kb:.1f}KB")
+                    self.add_log(self.tr('log_validation_ok', f"{file_size_kb:.1f}"))
             except Exception as e:
                 errors.append(f"Impossible de lire le fichier: {str(e)}")
-                self.add_log(f"❌ Erreur: Impossible de lire le fichier")
+                self.add_log(self.tr('log_cannot_read'))
                 return False, errors
             
             return True, []
@@ -1511,7 +2038,7 @@ class PayloadInjectorApp(QMainWindow):
     def load_payload_from_drop(self, file_path):
         """Charge un payload depuis drag and drop"""
         if file_path:
-            self.add_log(f"📥 Payload droppé: {os.path.basename(file_path)}")
+            self.add_log(self.tr('log_dropped', os.path.basename(file_path)))
             
             # Valider le payload
             is_valid, errors = self.validate_payload(file_path)
@@ -1521,7 +2048,7 @@ class PayloadInjectorApp(QMainWindow):
                 filename = os.path.basename(file_path)
                 file_size = os.path.getsize(file_path) / 1024
                 self.payload_label.setText(f'📄 {filename}\n{file_path}\n✓ Taille: {file_size:.1f}KB')
-                self.add_log(f"✓ Payload chargé avec succès: {filename}")
+                self.add_log(self.tr('log_loaded', filename))
                 self.update_buttons_state()
             else:
                 # Afficher le message d'erreur
@@ -1541,13 +2068,13 @@ class PayloadInjectorApp(QMainWindow):
     def inject_payload(self):
         """Injecte le payload sélectionné"""
         if not self.payload_path:
-            self.add_log("❌ Aucun payload sélectionné")
+            self.add_log(self.tr('log_no_payload'))
             return
         
         # Ré-valider le payload avant l'injection
         is_valid, errors = self.validate_payload(self.payload_path)
         if not is_valid:
-            self.add_log("❌ Payload invalide - Injection annulée")
+            self.add_log(self.tr('log_invalid_payload'))
             NotificationManager.play_error_sound()
             NotificationManager.show_notification("Erreur", "Payload invalide pour injection")
             CustomDialog.show_dialog(self, "Erreur", "Le payload n'est pas valide pour l'injection", self.dark_mode)
@@ -1558,20 +2085,20 @@ class PayloadInjectorApp(QMainWindow):
         args.relocator = self.resource_path('intermezzo.bin')
         
         try:
-            self.add_log("🚀 Début de l'injection...")
+            self.add_log(self.tr('log_injection_start'))
             self.status_label.setText('🚀 Injecting payload...')
             QApplication.processEvents()
             
             fusee.do_hax(args)
             
-            self.add_log("✓ Injection réussie!")
+            self.add_log(self.tr('log_injection_success'))
             NotificationManager.play_success_sound()
             NotificationManager.show_notification("Succès", "Payload injected successfully!")
             CustomDialog.show_dialog(self, "Succès", "Payload injected successfully!\nYour Switch should now boot the payload.", self.dark_mode)
             
         except usb.core.USBError as e:
             if e.errno == 13:
-                self.add_log(f"❌ Erreur USB: Permission refusée")
+                self.add_log(self.tr('log_usb_permission'))
                 QMessageBox.warning(
                     self,
                     "USB Permission Denied",
@@ -1605,7 +2132,7 @@ class PayloadInjectorApp(QMainWindow):
     def mount_sd(self):
         """Monte la carte SD de la Switch sur le PC"""
         if not self.device_found:
-            self.add_log("❌ Aucun appareil détecté")
+            self.add_log(self.tr('log_no_device'))
             CustomDialog.show_dialog(self, "No Device", "Please connect a Switch in RCM mode first.", self.dark_mode)
             return
             
@@ -1614,20 +2141,20 @@ class PayloadInjectorApp(QMainWindow):
         args.relocator = self.resource_path('intermezzo.bin')
         
         try:
-            self.add_log("💾 Montage de la carte SD...")
+            self.add_log(self.tr('log_mount_start'))
             self.status_label.setText('💾 Mounting SD card...')
             QApplication.processEvents()
             
             fusee.do_hax(args)
             
-            self.add_log("✓ Carte SD montée avec succès!")
+            self.add_log(self.tr('log_mount_success'))
             NotificationManager.play_success_sound()
             NotificationManager.show_notification("Succès", "SD card mounted successfully!")
             CustomDialog.show_dialog(self, "Succès", "SD card mounted successfully!\nYou should now see the SD card on your PC.", self.dark_mode)
             
         except usb.core.USBError as e:
             if e.errno == 13:
-                self.add_log(f"❌ Erreur USB: Permission refusée")
+                self.add_log(self.tr('log_usb_permission'))
                 QMessageBox.warning(
                     self,
                     "USB Permission Denied",
@@ -1684,7 +2211,7 @@ class PayloadInjectorApp(QMainWindow):
         self.payload_path = path
         filename = os.path.basename(path)
         self.payload_label.setText(f'📄 {filename}\n{path}')
-        self.add_log(f"⭐ Favori sélectionné: {filename}")
+        self.add_log(self.tr('log_fav_selected', filename))
         self.update_buttons_state()
     
     def add_favorite(self):
@@ -1694,15 +2221,15 @@ class PayloadInjectorApp(QMainWindow):
             self.save_favorites()
             self.update_favorites_list()
             filename = os.path.basename(self.payload_path)
-            self.add_log(f"⭐ Favori ajouté: {filename}")
+            self.add_log(self.tr('log_fav_added', filename))
             NotificationManager.play_success_sound()
             NotificationManager.show_notification("Succès", f"Payload '{filename}' added to favorites!")
             CustomDialog.show_dialog(self, "Succès", "Payload added to favorites!", self.dark_mode)
         elif self.payload_path in self.favorites:
-            self.add_log(f"ℹ️  Favori déjà présent")
+            self.add_log(self.tr('log_fav_exists'))
             CustomDialog.show_dialog(self, "Info", "This payload is already in favorites.", self.dark_mode)
         else:
-            self.add_log(f"❌ Aucun payload sélectionné")
+            self.add_log(self.tr('log_no_payload'))
             CustomDialog.show_dialog(self, "Attention", "Please select a payload first.", self.dark_mode)
     
     def remove_favorite(self):
@@ -1714,12 +2241,12 @@ class PayloadInjectorApp(QMainWindow):
             self.favorites.remove(path)
             self.save_favorites()
             self.update_favorites_list()
-            self.add_log(f"⭐ Favori supprimé: {filename}")
+            self.add_log(self.tr('log_fav_removed', filename))
             NotificationManager.play_warning_sound()
             NotificationManager.show_notification("Info", f"Favorite '{filename}' removed!")
             CustomDialog.show_dialog(self, "Succès", "Favorite removed!", self.dark_mode)
         else:
-            self.add_log(f"❌ Aucun favori sélectionné pour suppression")
+            self.add_log(self.tr('log_no_fav_selected'))
             CustomDialog.show_dialog(self, "Attention", "Please select a favorite to remove.", self.dark_mode)
     
     def update_buttons_state(self):

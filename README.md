@@ -1,4 +1,4 @@
-#Changment linux it's a fork
+## Changment linux it's a fork
 # DEPRECATED
 
 Use fusee-nano instead!
@@ -7,6 +7,47 @@ Use fusee-nano instead!
 * Project: https://github.com/DavidBuchanan314/fusee-nano
 
 ---
+1. Cloner le dépot sur votre pc
+```sh
+git clone https://github.com/henri26mobu/tegra-rcm-gui-linux
+```
+---
+2. Créer l'environement python
+```sh
+python3 -m venv .venv
+```
+---
+3. Créer l'environement python
+```sh
+source .venv/bin/activate
+```
+---
+4. Créer l'environement python
+```sh
+pip install -r requirements.txt
+```
+---
+4. Créer l'environement python
+```sh
+sudo apt-get update
+sudo apt-get install python3-tk
+```
+---
+5. Crée le fichier de règle udev
+```sh
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7321", MODE="0666"' | sudo tee /etc/udev/rules.d/99-switch.rules
+```
+---
+4.Recharge les règles udev
+```sh
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+---
+5.Débrancher et rebrancher la switch
+
+## En cas de problèmes avec pour envoyer le fichier 
+
 
 ![A cute rocket in outerspace!](icon.png)
 # Fusée Launcher Interfacée (Nintendo Homebrew Version)

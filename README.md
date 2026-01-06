@@ -31,12 +31,6 @@ Une interface moderne PyQt5 pour [Team {Re}Switched Fusée Launcher script](http
 - Drag & drop pour charger les payloads
 - Fenêtre de logs détaillée en temps réel
 
-🔔 **Notifications et sons:**
-
-- Notifications système Windows 10+
-- Sons de succès/erreur/avertissement
-- Exécution asynchrone sans freeze
-
 ## Installation
 
 ### Prérequis

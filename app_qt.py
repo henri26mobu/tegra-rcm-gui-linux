@@ -630,9 +630,7 @@ class PayloadInjectorApp(QMainWindow):
             self.usb_backend = fusee.HaxBackend.create_appropriate_backend()
         except Exception as e:
             self.driver_error = str(e)
-            print(f"⚠️  Warning: USB backend initialization failed: {e}")
-            print("The application will start but USB features will be limited.")
-            print("\n💡 Solution: Install libusbK driver using Zadig (https://zadig.akeo.ie/)")
+            print(self.tr('usb_backend_failed', self.driver_error))
         
         self.init_ui()
         self.start_device_detection()

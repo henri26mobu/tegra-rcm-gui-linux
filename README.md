@@ -1,8 +1,6 @@
 #Changment linux it's a fork
 
-# DEPRECATED
-
-Use fusee-nano instead!
+Utiliser fusee nano pour une version en ligne de commande
 
 - Guide: https://switch.hacks.guide/user_guide/rcm/sending_payload.html
 - Project: https://github.com/DavidBuchanan314/fusee-nano

@@ -65,6 +65,18 @@ TRANSLATIONS = {
             'payload_selection': 'SÉLECTION DU PAYLOAD',
             'no_payload': 'Aucun payload sélectionné\n\n(ou glissez un fichier ici)',
             'payload_info': '📄 {}\n{}\n✓ Taille: {}KB',
+            "USB Permission Denied":
+    "Accès refusé au périphérique USB.\n\n"
+    "Solution recommandée :\n"
+    "1. Créez une règle udev :\n"
+    "   sudo nano /etc/udev/rules.d/99-switch.rules\n"
+    '   SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7321", MODE="0666"\n'
+    "2. Rechargez les règles :\n"
+    "   sudo udevadm control --reload-rules\n"
+    "   sudo udevadm trigger\n"
+    "3. Débranchez et rebranchez la Switch.\n\n"
+    "Si la Switch ne répond pas, elle est peut-être patchée (incompatible RCM)."
+
         },
         'en': {
             'app_title': 'Payload Injector - Switch RCM',
@@ -132,6 +144,17 @@ TRANSLATIONS = {
             'payload_selection': 'PAYLOAD SELECTION',
             'no_payload': 'No payload selected\n\n(or drag a file here)',
             'payload_info': '📄 {}\n{}\n✓ Size: {}KB',
+            "USB Permission Denied":
+                    "Access denied to USB device.\n\n"
+                    "Recommended solution:\n"
+                    "1. Create a udev rule:\n"
+                    "   sudo nano /etc/udev/rules.d/99-switch.rules\n"
+                    '   SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7321", MODE="0666"\n'
+                    "2. Reload rules:\n"
+                    "   sudo udevadm control --reload-rules\n"
+                    "   sudo udevadm trigger\n"
+                    "3. Unplug and replug the Switch.\n\n"
+                    "If the Switch doesn't respond, it may be patched (incompatible with RCM)."
         },
         'es': {
             'app_title': 'Inyector de Payload - Switch RCM',
@@ -199,6 +222,18 @@ TRANSLATIONS = {
             'payload_selection': 'SELECCIÓN DE PAYLOAD',
             'no_payload': 'Ningún payload seleccionado\n\n(o arrastra un archivo aquí)',
             'payload_info': '📄 {}\n{}\n✓ Tamaño: {}KB',
+           "USB Permission Denied":
+                "Acceso denegado al dispositivo USB.\n\n"
+                "Solución recomendada:\n"
+                "1. Cree una regla udev:\n"
+                "   sudo nano /etc/udev/rules.d/99-switch.rules\n"
+                '   SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7321", MODE="0666"\n'
+                "2. Recargue las reglas:\n"
+                "   sudo udevadm control --reload-rules\n"
+                "   sudo udevadm trigger\n"
+                "3. Desconecte y vuelva a conectar la Switch.\n\n"
+                "Si la Switch no responde, puede estar parcheada (incompatible con RCM).",
+ 
         },
         'de': {
             'app_title': 'Payload Injektor - Switch RCM',
@@ -266,5 +301,17 @@ TRANSLATIONS = {
             'payload_selection': 'PAYLOAD-AUSWAHL',
             'no_payload': 'Kein Payload ausgewählt\n\n(oder Datei hier ablegen)',
             'payload_info': '📄 {}\n{}\n✓ Größe: {}KB',
+            "USB Permission Denied":
+    "Zugriff auf USB-Gerät verweigert.\n\n"
+    "Empfohlene Lösung:\n"
+    "1. Erstellen Sie eine udev-Regel:\n"
+    "   sudo nano /etc/udev/rules.d/99-switch.rules\n"
+    '   SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7321", MODE="0666"\n'
+    "2. Regeln neu laden:\n"
+    "   sudo udevadm control --reload-rules\n"
+    "   sudo udevadm trigger\n"
+    "3. Switch ab- und wieder anstecken.\n\n"
+    "Wenn die Switch nicht reagiert, ist sie möglicherweise gepatcht (nicht RCM-kompatibel).",
+
         }
     }

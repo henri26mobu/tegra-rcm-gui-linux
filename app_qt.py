@@ -1559,18 +1559,8 @@ class PayloadInjectorApp(QMainWindow):
             if e.errno == 13:
                 self.add_log(self.tr('log_usb_permission'))
                 QMessageBox.warning(
-                    self,
-                    "USB Permission Denied",
-                    "Access denied to USB device.\n\n"
-                    "Recommended solution:\n"
-                    "1. Create a udev rule:\n"
-                    "   sudo nano /etc/udev/rules.d/99-switch.rules\n"
-                    '   SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7321", MODE="0666"\n'
-                    "2. Reload rules:\n"
-                    "   sudo udevadm control --reload-rules\n"
-                    "   sudo udevadm trigger\n"
-                    "3. Unplug and replug the Switch.\n\n"
-                    "If the Switch doesn't respond, it may be patched (incompatible with RCM)."
+                    self,self.tr("USB Permission Denied"),
+                    self.tr("USB Permission Denied")
                 )
             else:
                 self.add_log(f"❌ Erreur USB: {str(e)}")
@@ -1616,16 +1606,7 @@ class PayloadInjectorApp(QMainWindow):
                 self.add_log(self.tr('log_usb_permission'))
                 QMessageBox.warning(
                     self,
-                    "USB Permission Denied",
-                    "Access denied to USB device.\n\n"
-                    "Recommended solution:\n"
-                    "1. Create a udev rule:\n"
-                    "   sudo nano /etc/udev/rules.d/99-switch.rules\n"
-                    '   SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7321", MODE="0666"\n'
-                    "2. Reload rules:\n"
-                    "   sudo udevadm control --reload-rules\n"
-                    "   sudo udevadm trigger\n"
-                    "3. Unplug and replug the Switch."
+                    self.tr("USB Permission Denied")
                 )
             else:
                 self.add_log(f"❌ Erreur USB: {str(e)}")

@@ -1,104 +1,162 @@
-## Changment linux it's a fork
+#Changment linux it's a fork
+
 # DEPRECATED
 
 Use fusee-nano instead!
 
-* Guide: https://switch.hacks.guide/user_guide/rcm/sending_payload.html
-* Project: https://github.com/DavidBuchanan314/fusee-nano
+- Guide: https://switch.hacks.guide/user_guide/rcm/sending_payload.html
+- Project: https://github.com/DavidBuchanan314/fusee-nano
 
 ---
-1. Cloner le dépot sur votre pc
-```sh
-git clone https://github.com/henri26mobu/tegra-rcm-gui-linux
-```
----
-2. Créer l'environement python
-```sh
-python3 -m venv .venv
-```
----
-3. Créer l'environement python
-```sh
-source .venv/bin/activate
-```
----
-4. Créer l'environement python
-```sh
+
+![A cute rocket in outerspace!](icon.png)
+
+# Fusée Launcher Interfacée - PyQt5 Version (Nintendo Homebrew Version)
+
+Une interface moderne PyQt5 pour [Team {Re}Switched Fusée Launcher script](https://github.com/reswitched/fusee-launcher) avec support du montage SD sur PC.
+
+## Fonctionnalités
+
+✨ **Interface moderne:**
+
+- Design glassmorphisme avec gradient rouge/noir
+- Thème sombre/clair/système adaptable
+- Détection automatique du thème Windows
+- Interface responsive 1400x900
+
+🎯 **Caractéristiques principales:**
+
+- Injection de payload sur Switch en RCM mode
+- Montage de la carte SD sur le PC
+- Système de favoris pour les payloads
+- Validation complète des fichiers (extension, taille, accessibilité)
+- Drag & drop pour charger les payloads
+- Fenêtre de logs détaillée en temps réel
+
+🔔 **Notifications et sons:**
+
+- Notifications système Windows 10+
+- Sons de succès/erreur/avertissement
+- Exécution asynchrone sans freeze
+
+## Installation
+
+### Prérequis
+
+- Python 3.7+
+- PyUSB
+- PyQt5
+
+### Installation rapide
+
+```bash
 pip install -r requirements.txt
+python app_qt.py
 ```
----
-4. Créer l'environement python
-```sh
-sudo apt-get update
-sudo apt-get install python3-tk
+
+## Raccourcis clavier
+
+| Raccourci  | Action                                    |
+| ---------- | ----------------------------------------- |
+| **Ctrl+O** | Sélectionner un payload                   |
+| **Ctrl+I** | Injecter le payload                       |
+| **Ctrl+M** | Monter la SD sur PC                       |
+| **Ctrl+F** | Ajouter aux favoris                       |
+| **Ctrl+R** | Supprimer des favoris                     |
+| **Ctrl+L** | Afficher la fenêtre des logs              |
+| **Ctrl+T** | Basculer thème (Système → Sombre → Clair) |
+
+## Utilisation
+
+### 1. Sélectionner un payload
+
+- Cliquez sur le bouton "Select Payload" (Ctrl+O) ou glissez-déposez un fichier `.bin`
+- Le fichier sera validé automatiquement
+- La taille du fichier s'affichera
+
+### 2. Connecter la Switch en RCM
+
+- Connectez votre Switch en mode RCM au PC
+- L'application détecte automatiquement le périphérique
+- Le bouton "INJECT PAYLOAD" devient actif
+
+### 3. Injecter le payload
+
+- Cliquez sur "INJECT PAYLOAD" (Ctrl+I)
+- Le payload s'injecte automatiquement
+- Notification de succès avec son
+
+### 4. Monter la SD (optionnel)
+
+- Cliquez sur "MOUNT SD ON PC" (Ctrl+M) pour monter la carte SD
+- Accédez directement aux fichiers depuis votre explorateur
+
+### 5. Gérer les favoris
+
+- "Add" (Ctrl+F) : Ajoute le payload courant aux favoris
+- "Remove" (Ctrl+R) : Supprime le favori sélectionné
+- Les favoris sont persistants d'une session à l'autre
+
+## Validation des payloads
+
+L'application valide automatiquement:
+
+- ✅ Extension `.bin` obligatoire
+- ✅ Taille minimale: 50 KB
+- ✅ Taille maximale: 10 MB
+- ✅ Accessibilité du fichier (lecture binaire)
+
+## Système de thèmes
+
+L'application propose 3 modes d'affichage :
+
+- 🖥️ **Mode Système** (par défaut) : Détecte et applique automatiquement le thème Windows
+- 🌙 **Mode Sombre** : Thème sombre avec gradient rouge/noir
+- ☀️ **Mode Clair** : Thème clair avec tons clairs
+
+Utilisez **Ctrl+T** pour cycler entre les modes : Système → Sombre → Clair → Système
+
+## Dépannage
+
+### "USB Permission Denied"
+
+Sur Linux, créez une règle udev:
+
+```bash
+sudo nano /etc/udev/rules.d/99-switch.rules
 ```
----
-5. Crée le fichier de règle udev
-```sh
-echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7321", MODE="0666"' | sudo tee /etc/udev/rules.d/99-switch.rules
+
+Ajoutez:
+
 ```
----
-4.Recharge les règles udev
-```sh
+SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7321", MODE="0666"
+```
+
+Puis:
+
+```bash
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
----
-5.Débrancher et rebrancher la switch
 
-## En cas de problèmes avec pour envoyer le fichier 
+## Notes importantes
 
-
-![A cute rocket in outerspace!](icon.png)
-# Fusée Launcher Interfacée (Nintendo Homebrew Version)
-A mod of [falquinhos](https://github.com/falquinho/fusee-interfacee-tk) Fusée Launcher for use with Nintendo Homebrew Switch Guide. It also adds the ability to mount SD while in RCM.
-
-A very simple GUI for applying [Team {Re}Switched Fusée Launcher script](https://github.com/reswitched/fusee-launcher) onto your Nintendo Switch.
-
-
-## Disclaimer
-* As always, use at your own discretion. I take no reponsibility for any damages caused to your device.
-* I'm assuming you understand how the exploit is done and the setup needed, this README is to help you run this specific app.
-* Although Fusée is able to exploit any Tegra X1 device, this app is designed to work with Nintendo Switches only.
-* The Fusée Launcher script included in this project is slightly modified to be used as a module.
-* Binaries built and tested on Ubuntu 18.10 and OS X (or macOS) 10.9.5. If your platform is older you may not be able to run the executables.
-
-
-## Running this app
-You can run this app as a simple python script or by executing the binary file for your platform.
-
-### Running as a script
-* Have latest [python 3](https://www.python.org/downloads/) and [pyusb](https://github.com/pyusb/pyusb) installed.
-* __On Linux__ have libusb1 installed (you probably already have).
-* Download/clone this repo and simply run `app.py` like you would any python script.
-
-
-### Running the binary file
-### Linux
-* You need to have `libc ver. 2.61` or higher (if you use a modern distro you probably already have).
-* Download the linux binary from the [releases page](https://github.com/nh-server/fusee-interfacee-tk/releases) and run it. It *should* simply work.
-
-### Mac
-* Download the mac binary from the [releases page](https://github.com/nh-server/fusee-interfacee-tk/releases) and run it. It *should* simply work.
-
-
-## Using Fusée Launcher Interfacée
-The app is very simple, it should be very intuitive to use:
-
-![App looking for a device.](https://image.ibb.co/n1CEv8/fusee_interfacee_ss0.png) ![App found a device and is ready!](https://image.ibb.co/ep6ra8/fusee_interfacee_ss1.png)
-* Click the `Select Payload` button to browse your files and select the desired payload.
-* Connect your Switch in RCM mode to the computer. The progress bar will stop and fill up when the device is detected.
-* When the `Launch Fusée!` button activate simply click it.
-
+- Cette application est conçue pour **Nintendo Switch uniquement**
+- Utilisez à vos risques et périls - pas de responsabilité en cas de dégâts
+- Assurez-vous de bien comprendre le processus RCM avant utilisation
+- Testée sur Ubuntu 20.04+ et Windows 10+
 
 ## Freezing
+
 If the binary executable won't run in your machine you can build it yourself. The tool I used was [pyinstaller](https://www.pyinstaller.org/).
 
 ### A note on freezing on Linux:
-If you want to freeze using `pyinstaller` on linux there's a bug on the pip version of it that prevents the `libusb` to 
-be bundled. You need to donwload [the develop branch of pyinstaller](https://github.com/pyinstaller/pyinstaller/tree/develop) and use it as a script. 
+
+If you want to freeze using `pyinstaller` on linux there's a bug on the pip version of it that prevents the `libusb` to
+be bundled. You need to donwload [the develop branch of pyinstaller](https://github.com/pyinstaller/pyinstaller/tree/develop) and use it as a script.
 
 ## Credits
+
 - [Kate Temkin](https://github.com/ktemkin) / [Fusée Launcher](https://github.com/Cease-and-DeSwitch/fusee-launcher)
 - [Rajkosto](https://github.com/rajkosto) / [memloader](https://github.com/rajkosto/memloader), Mounting Tool
 - [falquinho](https://github.com/rajkosto) / [Fusée Launcher Interfacée](https://github.com/falquinho/fusee-interfacee-tk), Original Author

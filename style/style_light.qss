@@ -1,0 +1,113 @@
+"""Applique le style clair à l'application"""
+
+QMainWindow {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+        stop:0 #f5f5f5, stop:0.5 #ffffff, stop:1 #f0f0f0);
+}
+
+QLabel {
+    color: #2a2a2a;
+}
+
+QLabel[text="FUSÉE LAUNCHER"] {
+    color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #cc0000, stop:1 #ff0000);
+    padding: 10px;
+}
+
+GlassWidget {
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(200, 200, 200, 0.5);
+    border-radius: 15px;
+}
+
+ModernButton {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #e0e0e0, stop:1 #d0d0d0);
+    color: #2a2a2a;
+    border: 1px solid rgba(150, 150, 150, 0.3);
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-weight: bold;
+    font-size: 13px;
+}
+
+ModernButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #d0d0d0, stop:1 #c0c0c0);
+    border: 1px solid rgba(150, 150, 150, 0.5);
+}
+
+ModernButton:pressed {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #c0c0c0, stop:1 #b0b0b0);
+}
+
+ModernButton:disabled {
+    background: rgba(200, 200, 200, 0.3);
+    color: rgba(100, 100, 100, 0.5);
+    border: 1px solid rgba(150, 150, 150, 0.2);
+}
+
+QPushButton[text*="INJECT"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #ff3333, stop:1 #ff0000);
+    color: white;
+    border: 1px solid rgba(200, 0, 0, 0.6);
+}
+
+QPushButton[text*="INJECT"]:hover {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #ff6666, stop:1 #ff3333);
+    border: 1px solid rgba(200, 0, 0, 0.8);
+}
+
+QPushButton[text*="MOUNT"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #ffcccc, stop:1 #ffaaaa);
+    color: #2a2a2a;
+    border: 1px solid rgba(200, 0, 0, 0.4);
+}
+
+QPushButton[text*="MOUNT"]:hover {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #ffbbbb, stop:1 #ff9999);
+    border: 1px solid rgba(200, 0, 0, 0.6);
+}
+
+QProgressBar {
+    border: none;
+    border-radius: 4px;
+    background: rgba(200, 200, 200, 0.3);
+}
+
+QProgressBar::chunk {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #ff0000, stop:1 #cc0000);
+    border-radius: 4px;
+}
+
+QListWidget {
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(200, 200, 200, 0.5);
+    border-radius: 8px;
+    color: #2a2a2a;
+    padding: 5px;
+    font-size: 14px;
+}
+
+QListWidget::item {
+    padding: 8px;
+    border-radius: 5px;
+    margin: 2px;
+}
+
+QListWidget::item:hover {
+    background: rgba(255, 0, 0, 0.1);
+}
+
+QListWidget::item:selected {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #ff0000, stop:1 #cc0000);
+    color: white;
+}

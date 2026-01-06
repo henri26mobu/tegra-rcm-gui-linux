@@ -1,1 +1,2 @@
-/home/arnaud/Documents/project/tegrarcm_gui_linux/fusee-interfacee-tk/payloads/hekate.bin
+/home/arnaud/Documents/project/tegrarcm_gui_linux/tegra-rcm-gui-linux-poney/payloads/hekate.bin
+/home/arnaud/Documents/project/tegrarcm_gui_linux/fusee-launcher-main/hekate_ctcaer_5.1.1.bin

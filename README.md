@@ -159,4 +159,8 @@ be bundled. You need to donwload [the develop branch of pyinstaller](https://git
 
 - [Kate Temkin](https://github.com/ktemkin) / [Fusée Launcher](https://github.com/Cease-and-DeSwitch/fusee-launcher)
 - [Rajkosto](https://github.com/rajkosto) / [memloader](https://github.com/rajkosto/memloader), Mounting Tool
-- [falquinho](https://github.com/rajkosto) / [Fusée Launcher Interfacée](https://github.com/falquinho/fusee-interfacee-tk), Original Author
+- [nh-server](https://github.com/nh-server) / [Archive publique Fuséee launcher tk](https://github.com/nh-server/fusee-interfacee-tk.git)
+- [falquinho](https://github.com/falquinho) / [Fusée Launcher Interfacée](https://github.com/falquinho/fusee-interfacee-tk), Original Author
+
+
+

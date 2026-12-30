@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+# préférences créées par l’application
+favorites.txt
+language.json

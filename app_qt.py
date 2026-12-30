@@ -1539,7 +1539,7 @@ class PayloadInjectorApp(QMainWindow):
             
         args = mock_arguments.MockArguments()
         args.payload = self.payload_path
-        args.relocator = self.resource_path('intermezzo.bin')
+        args.relocator = self.resource_path('payloads/intermezzo.bin')
         
         try:
             self.add_log(self.tr('log_injection_start'))
